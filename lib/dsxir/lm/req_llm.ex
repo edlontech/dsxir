@@ -21,8 +21,13 @@ if Code.ensure_loaded?(ReqLLM) do
     `base_url` are native ReqLLM options and pass through unchanged. The
     `:headers` config key is reserved for future use and intentionally ignored.
 
-    Messages are passed as-is: ReqLLM accepts the `%{role:, content:}` maps the
-    Dsxir adapters build, as well as `%ReqLLM.Message{}` structs.
+    ## Multimodal content
+
+    List content is converted to ReqLLM text, image, and file parts. Inline
+    media uses raw bytes; image URLs and file IDs are passed through. URL files
+    are unsupported and raise `Dsxir.Errors.Invalid.Configuration`. Text-only
+    content remains a string. ReqLLM accepts loose message maps and native
+    `%ReqLLM.Message{}` structs.
 
     ## Streaming
 
@@ -56,6 +61,7 @@ if Code.ensure_loaded?(ReqLLM) do
 
     alias Dsxir.LM.StreamChunk
     alias ReqLLM.Error.API.Request, as: ApiRequest
+    alias ReqLLM.Message.ContentPart
 
     @context_window_patterns [
       ~r/context length/i,
@@ -89,6 +95,7 @@ if Code.ensure_loaded?(ReqLLM) do
     def generate_text(config, messages, opts) do
       model = Keyword.fetch!(config, :model)
       req_opts = build_opts(config, opts, [:model])
+      messages = to_req_messages(messages)
 
       result =
         case Keyword.get(opts, :stream) do
@@ -120,6 +127,7 @@ if Code.ensure_loaded?(ReqLLM) do
     def generate_object(config, messages, schema, opts) do
       model = Keyword.fetch!(config, :model)
       req_opts = build_opts(config, opts, [:model])
+      messages = to_req_messages(messages)
 
       case ReqLLM.generate_object(model, messages, schema, req_opts) do
         {:ok, %ReqLLM.Response{object: object, usage: usage}} when is_map(object) ->
@@ -157,6 +165,42 @@ if Code.ensure_loaded?(ReqLLM) do
           {:error, translate(err, model)}
       end
     end
+
+    defp to_req_messages(messages) do
+      Enum.map(messages, fn
+        %{content: content} = message when is_list(content) ->
+          %{message | content: Enum.map(content, &to_part/1)}
+
+        message ->
+          message
+      end)
+    end
+
+    defp to_part(text) when is_binary(text), do: ContentPart.text(text)
+
+    defp to_part(%Dsxir.Image{data: data, media_type: media_type}) when is_binary(data) do
+      ContentPart.image(data, media_type)
+    end
+
+    defp to_part(%Dsxir.Image{url: url}) when is_binary(url), do: ContentPart.image_url(url)
+
+    defp to_part(%Dsxir.File{data: data, filename: filename, media_type: media_type})
+         when is_binary(data) do
+      ContentPart.file(data, filename || "file", media_type || "application/octet-stream")
+    end
+
+    defp to_part(%Dsxir.File{file_id: id, media_type: media_type}) when is_binary(id) do
+      ContentPart.file_id(id, media_type || "application/pdf")
+    end
+
+    defp to_part(%Dsxir.File{url: url}) when is_binary(url) do
+      raise Dsxir.Errors.Invalid.Configuration,
+        key: :file,
+        value: url,
+        reason: :url_file_unsupported
+    end
+
+    defp to_part(other), do: other
 
     defp build_opts(config, opts, config_only_keys) do
       config
