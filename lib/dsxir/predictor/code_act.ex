@@ -4,7 +4,7 @@ defmodule Dsxir.Predictor.CodeAct do
   from inside the Dune sandbox. The generated Elixir is constrained to the
   default safe allowlist plus one dispatcher function; the tools themselves are
   trusted and run with their own privileges, exactly as `Dsxir.Predictor.ReAct`
-  trusts its tools.
+  trusts its tools. Media inputs are not supported as sandbox bindings.
 
   ## Declaration
 
