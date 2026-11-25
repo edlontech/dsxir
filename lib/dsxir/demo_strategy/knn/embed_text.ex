@@ -14,6 +14,8 @@ defmodule Dsxir.DemoStrategy.KNN.EmbedText do
 
     * `to_string/1` for strings, atoms (including booleans), numbers.
     * Media placeholders for images, files, and lists containing only media.
+    * Lists mixing media and other values render as JSON with each media
+      element replaced by its placeholder, so media bytes are never encoded.
     * `Jason.encode!/1` for other lists and maps.
     * Raise `Dsxir.Errors.Invalid.Configuration{reason: :unembeddable_input}`
       for opaque structs that aren't enumerable.
@@ -54,7 +56,7 @@ defmodule Dsxir.DemoStrategy.KNN.EmbedText do
     if Dsxir.Media.media?(v) do
       v |> List.wrap() |> Enum.map_join(" ", &Dsxir.Media.placeholder/1)
     else
-      render_json(v, key)
+      v |> redact_media() |> render_json(key)
     end
   end
 
@@ -65,6 +67,13 @@ defmodule Dsxir.DemoStrategy.KNN.EmbedText do
       reason: :unembeddable_input
     }
   end
+
+  defp redact_media(values) when is_list(values), do: Enum.map(values, &redact_element/1)
+  defp redact_media(value), do: value
+
+  defp redact_element(%Dsxir.Image{} = media), do: Dsxir.Media.placeholder(media)
+  defp redact_element(%Dsxir.File{} = media), do: Dsxir.Media.placeholder(media)
+  defp redact_element(value), do: value
 
   defp render_json(v, key) do
     case Jason.encode(v) do

@@ -70,6 +70,30 @@ defmodule Dsxir.ArtifactMediaTest do
   end
 
   @tag :tmp_dir
+  test "non-binary demo media data returns a configuration error", %{tmp_dir: tmp_dir} do
+    image = %Dsxir.Image{data: "image bytes", media_type: "image/png"}
+    demo = Dsxir.Example.new(%{photo: image, answer: "yes"}, input_keys: [:photo])
+
+    program = %Program{
+      source: Dsxir.Program.Source.Module.new!(Prog),
+      predictors: %{qa: %Program.State{demos: [demo]}}
+    }
+
+    path = Path.join(tmp_dir, "non-binary-demo.json")
+    assert {:ok, ^path} = Artifact.save(program, path)
+    json = path |> File.read!() |> Jason.decode!()
+
+    for bad <- [nil, 42] do
+      edited = put_in(json, ["predictors", "qa", "demos", Access.at(0), "photo", "data"], bad)
+      File.write!(path, Jason.encode!(edited))
+
+      assert {:error,
+              %Dsxir.Errors.Invalid.Configuration{key: :media, reason: :invalid_media_data}} =
+               Artifact.load(Prog, path)
+    end
+  end
+
+  @tag :tmp_dir
   test "KNN entry file round-trips", %{tmp_dir: tmp_dir} do
     file = %Dsxir.File{data: "pdf bytes", media_type: "application/pdf", filename: "report.pdf"}
     example = Dsxir.Example.new(%{photo: file, answer: "yes"}, input_keys: [:photo])

@@ -15,10 +15,13 @@ defmodule Dsxir.Adapter do
   strings.
   """
 
+  @typedoc "A user message content segment: text or a media value."
+  @type segment :: String.t() | Dsxir.Image.t() | Dsxir.File.t()
+
   @type messages :: [
           %{
             required(:role) => atom(),
-            required(:content) => String.t() | [Dsxir.Adapter.Content.segment()],
+            required(:content) => String.t() | [segment()],
             optional(atom()) => any()
           }
         ]
