@@ -683,6 +683,8 @@ defmodule Dsxir.RuntimeProgram.Validator do
   defp normalize_type("float"), do: :float
   defp normalize_type("bool"), do: :boolean
   defp normalize_type("dict"), do: :map
+  defp normalize_type("image"), do: Dsxir.Image
+  defp normalize_type("file"), do: Dsxir.File
   defp normalize_type(:string), do: :string
   defp normalize_type(:integer), do: :integer
   defp normalize_type(:float), do: :float

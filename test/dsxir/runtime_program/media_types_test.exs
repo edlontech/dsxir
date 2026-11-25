@@ -18,6 +18,47 @@ defmodule Dsxir.RuntimeProgram.MediaTypesTest do
     end
   end
 
+  defmodule MediaListSignature do
+    use Dsxir.Signature
+
+    signature do
+      input :photos, {:list, Dsxir.Image}
+      input :pages, {:list, Dsxir.File}
+      output :answer, :string
+    end
+  end
+
+  test "list-of-media inputs wired into a module signature reload from the artifact" do
+    Code.ensure_loaded!(Dsxir.Predictor.Predict)
+
+    program = %RuntimeProgram{
+      id: "module-media",
+      version: <<0::256>>,
+      inputs: [
+        %FieldSpec{name: :photos, type: {:list, Dsxir.Image}},
+        %FieldSpec{name: :pages, type: {:list, Dsxir.File}}
+      ],
+      outputs: [%FieldSpec{name: :answer, type: :string}],
+      nodes: [%Node{name: :predict, impl: Dsxir.Predictor.Predict, signature: MediaListSignature}],
+      edges: [
+        %Edge{from: {:program_input, :photos}, to: {:node, :predict, :photos}},
+        %Edge{from: {:program_input, :pages}, to: {:node, :predict, :pages}},
+        %Edge{from: {:node, :predict, :answer}, to: {:program_output, :answer}}
+      ]
+    }
+
+    program = %{program | version: RuntimeProgram.version!(program)}
+
+    restored =
+      program
+      |> RuntimeProgram.to_artifact_blob()
+      |> Jason.encode!()
+      |> Jason.decode!()
+      |> RuntimeProgram.from_artifact_blob()
+
+    assert [%Node{signature: MediaListSignature}] = restored.nodes
+  end
+
   test "compiled media input types round-trip and image edges validate" do
     Code.ensure_loaded!(Dsxir.Predictor.Predict)
 
