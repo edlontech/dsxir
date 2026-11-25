@@ -30,23 +30,20 @@ defmodule Dsxir.Media do
   defp media_list?(_), do: false
 
   @spec media_field?(Dsxir.Signature.Field.t()) :: boolean()
-  def media_field?(%Dsxir.Signature.Field{zoi: %Zoi.Types.Struct{module: module}}),
-    do: module in [Dsxir.Image, Dsxir.File]
+  def media_field?(field), do: expected_type(field) != nil
 
-  def media_field?(%Dsxir.Signature.Field{
-        zoi: %Zoi.Types.Array{inner: %Zoi.Types.Struct{module: module}}
-      }),
-      do: module in [Dsxir.Image, Dsxir.File]
-
-  def media_field?(_), do: false
-
-  @spec expected_type(Dsxir.Signature.Field.t()) :: module() | {:list, module()}
-  def expected_type(%Dsxir.Signature.Field{zoi: %Zoi.Types.Struct{module: module}}), do: module
+  @spec expected_type(Dsxir.Signature.Field.t()) :: module() | {:list, module()} | nil
+  def expected_type(%Dsxir.Signature.Field{zoi: %Zoi.Types.Struct{module: module}})
+      when module in [Dsxir.Image, Dsxir.File],
+      do: module
 
   def expected_type(%Dsxir.Signature.Field{
         zoi: %Zoi.Types.Array{inner: %Zoi.Types.Struct{module: module}}
-      }),
+      })
+      when module in [Dsxir.Image, Dsxir.File],
       do: {:list, module}
+
+  def expected_type(_), do: nil
 
   @spec valid?(Dsxir.Image.t() | Dsxir.File.t()) :: boolean()
   def valid?(%Dsxir.Image{data: data, url: url, media_type: type}) do
@@ -63,17 +60,30 @@ defmodule Dsxir.Media do
   defp nonempty?(value), do: is_binary(value) and byte_size(value) > 0
 
   @spec placeholder(Dsxir.Image.t() | Dsxir.File.t()) :: String.t()
-  def placeholder(%Dsxir.Image{media_type: type, url: url}), do: "<image #{type || url}>"
+  def placeholder(%Dsxir.Image{media_type: type, url: url}),
+    do: "<image #{type || redact(url)}>"
 
   def placeholder(%Dsxir.File{media_type: type, filename: filename, url: url, file_id: id}) do
-    "<" <> Enum.join(Enum.reject(["file", type || url || id, filename], &is_nil/1), " ") <> ">"
+    "<" <>
+      Enum.join(Enum.reject(["file", type || redact(url) || id, filename], &is_nil/1), " ") <>
+      ">"
   end
+
+  defp redact("data:" <> _ = url) do
+    case :binary.split(url, ",") do
+      [prefix, _] -> prefix <> ",..."
+      [_] -> "data:..."
+    end
+  end
+
+  defp redact(value), do: value
 
   def inspect_media(label, data, parts) do
     size =
       if is_binary(data), do: :erlang.float_to_binary(byte_size(data) / 1024, decimals: 1) <> "KB"
 
-    "#Dsxir.#{label}<" <> Enum.join(Enum.filter(parts ++ [size], &is_binary/1), " ") <> ">"
+    "#Dsxir.#{label}<" <>
+      Enum.join(Enum.filter(Enum.map(parts, &redact/1) ++ [size], &is_binary/1), " ") <> ">"
   end
 
   def encode(value, tag, opts) do
@@ -108,21 +118,18 @@ defmodule Dsxir.Media do
   def decode(values) when is_list(values), do: Enum.map(values, &decode/1)
   def decode(value), do: value
 
-  defp decode_data(map) do
-    case Map.fetch(map, "data") do
-      {:ok, data} ->
-        case Base.decode64(data) do
-          {:ok, decoded} ->
-            decoded
-
-          :error ->
-            raise Dsxir.Errors.Invalid.Configuration, key: :media, reason: :invalid_media_data
-        end
-
-      :error ->
-        nil
+  defp decode_data(%{"data" => data}) when is_binary(data) do
+    case Base.decode64(data) do
+      {:ok, decoded} -> decoded
+      :error -> raise_invalid_data()
     end
   end
+
+  defp decode_data(%{"data" => _}), do: raise_invalid_data()
+  defp decode_data(_), do: nil
+
+  defp raise_invalid_data,
+    do: raise(Dsxir.Errors.Invalid.Configuration, key: :media, reason: :invalid_media_data)
 
   @spec media_type_for(Path.t()) :: {:ok, String.t()} | :error
   def media_type_for(path),

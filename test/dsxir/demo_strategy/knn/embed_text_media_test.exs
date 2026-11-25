@@ -13,4 +13,15 @@ defmodule Dsxir.DemoStrategy.KNN.EmbedTextMediaTest do
     assert EmbedText.render(%{media: [image, file]}, :all) ==
              "media: <image image/png> <file application/pdf report.pdf>\n"
   end
+
+  test "mixed lists render media as placeholders and never encode media bytes" do
+    image = %Dsxir.Image{data: "secret image bytes", media_type: "image/png"}
+
+    text = EmbedText.render(%{pages: [image, "x"]}, :all)
+
+    assert text =~ "<image image/png>"
+    refute text =~ Base.encode64("secret image bytes")
+    refute text =~ "secret image bytes"
+    assert EmbedText.render(%{tags: ["a", 1]}, :all) == ~s(tags: ["a",1]\n)
+  end
 end

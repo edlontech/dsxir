@@ -1,7 +1,7 @@
 defmodule Dsxir.Adapter.Content do
   @moduledoc false
 
-  @type segment :: String.t() | Dsxir.Image.t() | Dsxir.File.t()
+  @type segment :: Dsxir.Adapter.segment()
 
   @spec join([segment() | list()]) :: String.t() | [segment()]
   def join(segments) do

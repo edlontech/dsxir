@@ -119,4 +119,16 @@ defmodule Dsxir.MediaTest do
              Dsxir.File.from_binary("x", "application/pdf", filename: "report.pdf")
            ) == "<file application/pdf report.pdf>"
   end
+
+  test "data URLs are redacted in placeholders and inspect output" do
+    url = "data:image/png;base64," <> Base.encode64("secret")
+    image = Dsxir.Image.new(url)
+    file = Dsxir.File.new(url: "data:application/pdf;base64,QUJD")
+
+    assert image.url == url
+    assert Media.placeholder(image) == "<image data:image/png;base64,...>"
+    assert Media.placeholder(file) == "<file data:application/pdf;base64,...>"
+    assert inspect(image) == "#Dsxir.Image<data:image/png;base64,...>"
+    refute inspect(file) =~ "QUJD"
+  end
 end
