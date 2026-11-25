@@ -14,6 +14,11 @@ defmodule Dsxir.LM do
   land — old impls keep working while their new-callback path raises until
   implemented.
 
+  Message `:content` is either a binary or a list of `String.t()`,
+  `Dsxir.Image.t()`, and `Dsxir.File.t()` parts. Custom implementations must
+  handle list content when callers use media inputs. Text-only content remains
+  a binary.
+
   In tests, stub impl callbacks with `mimic` rather than building bespoke fakes.
   """
 

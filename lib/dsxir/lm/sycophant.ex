@@ -20,6 +20,12 @@ if Code.ensure_loaded?(Sycophant) do
     `base_url` are lifted into `credentials: %{...}` for Sycophant. The `:headers`
     config key is reserved for future use and intentionally ignored.
 
+    ## Multimodal content
+
+    List content is converted to Sycophant text, image, and document parts.
+    Inline media bytes are base64-encoded; URLs and file IDs are passed through.
+    Text-only content remains a string.
+
     ## Streaming
 
     The `:stream` opt drives `Sycophant.generate_text/3`. Sycophant emits
@@ -77,6 +83,7 @@ if Code.ensure_loaded?(Sycophant) do
 
     alias Sycophant.Error.Invalid, as: SycInvalid
     alias Sycophant.Error.Provider, as: SycProvider
+    alias Sycophant.Message.Content
 
     @context_window_patterns [
       ~r/context length/i,
@@ -243,10 +250,37 @@ if Code.ensure_loaded?(Sycophant) do
     defp normalize_message(%{role: role, content: content} = msg) do
       %Sycophant.Message{
         role: normalize_role(role),
-        content: content,
+        content: normalize_content(content),
         tool_call_id: Map.get(msg, :tool_call_id),
         tool_calls: Map.get(msg, :tool_calls)
       }
+    end
+
+    defp normalize_content(content) when is_list(content), do: Enum.map(content, &to_part/1)
+    defp normalize_content(content), do: content
+
+    defp to_part(text) when is_binary(text), do: %Content.Text{text: text}
+
+    defp to_part(%Dsxir.Image{data: data, media_type: media_type}) when is_binary(data) do
+      %Content.Image{data: Base.encode64(data), media_type: media_type}
+    end
+
+    defp to_part(%Dsxir.Image{url: url, media_type: media_type}) do
+      %Content.Image{url: url, media_type: media_type}
+    end
+
+    defp to_part(%Dsxir.File{data: data, media_type: media_type, filename: filename})
+         when is_binary(data) do
+      %Content.Document{data: Base.encode64(data), media_type: media_type, name: filename}
+    end
+
+    defp to_part(%Dsxir.File{
+           url: url,
+           file_id: file_id,
+           media_type: media_type,
+           filename: filename
+         }) do
+      %Content.Document{url: url, file_id: file_id, media_type: media_type, name: filename}
     end
 
     defp normalize_role(role) when is_atom(role), do: role
