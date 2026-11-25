@@ -19,13 +19,12 @@ defmodule Dsxir.Signature.Transformer do
 
   defp expand_fields(module, dsl_state, fields) do
     Enum.reduce_while(fields, {:ok, dsl_state}, fn field, {:ok, acc} ->
-      case expand_type(field.type) do
-        {:ok, zoi} ->
-          updated = %{field | zoi: zoi}
-
-          {:cont,
-           {:ok, Transformer.replace_entity(acc, [:signature], updated, &same_field?(&1, field))}}
-
+      with {:ok, zoi} <- expand_type(field.type),
+           updated = %{field | zoi: zoi},
+           :ok <- validate_media_output(updated) do
+        {:cont,
+         {:ok, Transformer.replace_entity(acc, [:signature], updated, &same_field?(&1, field))}}
+      else
         {:error, reason} ->
           {:halt,
            {:error,
@@ -36,6 +35,12 @@ defmodule Dsxir.Signature.Transformer do
             }}}
       end
     end)
+  end
+
+  defp validate_media_output(field) do
+    if field.kind == :output and Dsxir.Media.media_field?(field),
+      do: {:error, {:media_output_unsupported, field.type}},
+      else: :ok
   end
 
   defp ensure_unique(module, fields, kind) do
@@ -78,6 +83,8 @@ defmodule Dsxir.Signature.Transformer do
   end
 
   defp expand_type(Dsxir.Primitives.History), do: {:ok, Zoi.any()}
+  defp expand_type(Dsxir.Image), do: {:ok, Zoi.struct(Dsxir.Image)}
+  defp expand_type(Dsxir.File), do: {:ok, Zoi.struct(Dsxir.File)}
 
   defp expand_type(other), do: {:error, {:unknown_type, other}}
 

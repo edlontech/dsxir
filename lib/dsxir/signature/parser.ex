@@ -109,7 +109,13 @@ defmodule Dsxir.Signature.Parser do
   defp build_field(name_str, type_str, kind, mode) do
     with {:ok, name} <- valid_name(name_str, mode),
          {:ok, zoi} <- to_zoi(type_str) do
-      {:ok, %Field{name: name, type: type_str, zoi: zoi, kind: kind, desc: nil}}
+      field = %Field{name: name, type: type_str, zoi: zoi, kind: kind, desc: nil}
+
+      if kind == :output and Dsxir.Media.media_field?(field) do
+        {:error, {:media_output_unsupported, type_str}}
+      else
+        {:ok, field}
+      end
     end
   end
 
@@ -149,6 +155,8 @@ defmodule Dsxir.Signature.Parser do
   defp to_zoi("float"), do: {:ok, Zoi.float()}
   defp to_zoi("bool"), do: {:ok, Zoi.boolean()}
   defp to_zoi("dict"), do: {:ok, Zoi.map(Zoi.string(), Zoi.any(), [])}
+  defp to_zoi("image"), do: {:ok, Zoi.struct(Dsxir.Image)}
+  defp to_zoi("file"), do: {:ok, Zoi.struct(Dsxir.File)}
 
   defp to_zoi(<<"list[", rest::binary>>) do
     case strip_trailing_bracket(rest) do

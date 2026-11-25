@@ -371,6 +371,8 @@ defmodule Dsxir.RuntimeProgram do
   end
 
   defp encode_type(type) when is_binary(type), do: type
+  defp encode_type(Dsxir.Image), do: "image"
+  defp encode_type(Dsxir.File), do: "file"
   defp encode_type(type) when is_atom(type), do: Atom.to_string(type)
   defp encode_type({:list, inner}), do: "list[" <> encode_type(inner) <> "]"
   defp encode_type(other), do: inspect(other)
