@@ -58,6 +58,10 @@ Dsxir does not fetch URLs. Download them yourself when the provider needs bytes.
 ReqLLM does not support URL-based files; use bytes or a provider file ID instead.
 Demos and saved artifacts retain their media inputs.
 
+A media value must be the field value itself or sit in a list holding only
+media. Media nested in a map, or in a list mixed with other values, is sent to
+the model as base64 text.
+
 ## Modules
 
 Compose signatures into a program:
