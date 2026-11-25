@@ -187,7 +187,7 @@ defmodule Dsxir.MixProject do
       {:recode, "~> 0.8", only: [:dev], runtime: false},
       {:req_llm, "~> 1.31", optional: true},
       {:spark, "~> 2.7"},
-      {:sycophant, "~> 0.4", optional: true},
+      {:sycophant, "~> 0.10", optional: true},
       {:tidewave, "~> 0.5", only: :dev, runtime: false},
       {:usage_rules, "~> 1.1", only: [:dev]}
     ]
