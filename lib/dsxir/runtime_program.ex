@@ -370,12 +370,18 @@ defmodule Dsxir.RuntimeProgram do
     if desc, do: Map.put(base, "description", desc), else: base
   end
 
-  defp encode_type(type) when is_binary(type), do: type
-  defp encode_type(Dsxir.Image), do: "image"
-  defp encode_type(Dsxir.File), do: "file"
-  defp encode_type(type) when is_atom(type), do: Atom.to_string(type)
-  defp encode_type({:list, inner}), do: "list[" <> encode_type(inner) <> "]"
-  defp encode_type(other), do: inspect(other)
+  @doc false
+  @spec encode_type(term()) :: String.t()
+  def encode_type(type) when is_binary(type), do: type
+  def encode_type(Dsxir.Image), do: "image"
+  def encode_type(Dsxir.File), do: "file"
+  def encode_type(:string), do: "str"
+  def encode_type(:integer), do: "int"
+  def encode_type(:float), do: "float"
+  def encode_type(:boolean), do: "bool"
+  def encode_type(type) when is_atom(type), do: Atom.to_string(type)
+  def encode_type({:list, inner}), do: "list[" <> encode_type(inner) <> "]"
+  def encode_type(other), do: inspect(other)
 
   defp encode_node(%Node{name: name, impl: impl, signature: sig, guard: guard, opts: opts}) do
     base = %{
