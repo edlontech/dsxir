@@ -2,7 +2,8 @@ defmodule Dsxir.Predictor.ProgramOfThought do
   @moduledoc """
   Solves a task by generating Elixir code, executing it in the Dune sandbox,
   regenerating on failure up to `:max_iters` (default 3), then LM-extracting
-  the signature's typed outputs from the successful run's result.
+  the signature's typed outputs from the successful run's result. Media inputs
+  are not supported as sandbox bindings.
 
   ## Declaration
 
