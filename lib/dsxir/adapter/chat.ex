@@ -10,6 +10,7 @@ defmodule Dsxir.Adapter.Chat do
 
   @behaviour Dsxir.Adapter
 
+  alias Dsxir.Adapter.Content
   alias Dsxir.Settings
   alias Dsxir.Signature.Runtime
   alias Dsxir.Telemetry
@@ -152,20 +153,16 @@ defmodule Dsxir.Adapter.Chat do
   end
 
   defp user_prompt(signature, inputs, history_names, demos) do
-    demo_section = Enum.map_join(demos, "\n\n", &render_demo(signature, &1))
-
-    input_section =
-      Runtime.inputs(signature)
+    input_segments =
+      signature
+      |> Runtime.inputs()
       |> Enum.reject(&MapSet.member?(history_names, &1.name))
-      |> Enum.map_join("\n", fn f ->
-        "[[ ## #{f.name} ## ]]\n#{render_value(Map.fetch!(inputs, f.name))}"
+      |> Enum.map(fn f ->
+        ["[[ ## #{f.name} ## ]]\n" | Content.render_value(Map.fetch!(inputs, f.name))]
       end)
+      |> Enum.intersperse("\n")
 
-    if demo_section == "" do
-      input_section
-    else
-      "Examples:\n\n#{demo_section}\n\nNow your turn:\n\n#{input_section}"
-    end
+    demos |> Enum.map(&render_demo(signature, &1)) |> Content.user_content(input_segments)
   end
 
   defp append_hint(instruction, nil), do: instruction
@@ -192,15 +189,13 @@ defmodule Dsxir.Adapter.Chat do
   defp render_demo(signature, %Dsxir.Example{data: data}), do: render_demo(signature, data)
 
   defp render_demo(signature, demo) when is_map(demo) do
-    Runtime.fields(signature)
-    |> Enum.map_join("\n", fn f ->
-      value = Map.get(demo, f.name)
-      "[[ ## #{f.name} ## ]]\n#{render_value(value)}"
+    signature
+    |> Runtime.fields()
+    |> Enum.map(fn f ->
+      ["[[ ## #{f.name} ## ]]\n" | Content.render_value(Map.get(demo, f.name))]
     end)
+    |> Enum.intersperse("\n")
   end
-
-  defp render_value(v) when is_binary(v), do: v
-  defp render_value(v), do: Jason.encode!(v)
 
   defp extract_fields(signature, response) do
     matches = Regex.scan(@marker, response, return: :index)

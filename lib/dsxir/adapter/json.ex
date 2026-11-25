@@ -27,6 +27,7 @@ defmodule Dsxir.Adapter.Json do
 
   @behaviour Dsxir.Adapter
 
+  alias Dsxir.Adapter.Content
   alias Dsxir.Errors.Adapter.FallbackExhausted
   alias Dsxir.Errors.Adapter.ZoiValidation
   alias Dsxir.Settings
@@ -216,19 +217,13 @@ defmodule Dsxir.Adapter.Json do
   end
 
   defp user_prompt(signature, inputs, demos) do
-    demo_section = Enum.map_join(demos, "\n\n", &render_demo(signature, &1))
+    input_segments =
+      signature
+      |> Runtime.inputs()
+      |> Enum.map(fn f -> ["#{f.name}: " | Content.render_value(Map.fetch!(inputs, f.name))] end)
+      |> Enum.intersperse("\n")
 
-    input_section =
-      Runtime.inputs(signature)
-      |> Enum.map_join("\n", fn f ->
-        "#{f.name}: #{render_value(Map.fetch!(inputs, f.name))}"
-      end)
-
-    if demo_section == "" do
-      input_section
-    else
-      "Examples:\n\n#{demo_section}\n\nNow your turn:\n\n#{input_section}"
-    end
+    demos |> Enum.map(&render_demo(signature, &1)) |> Content.user_content(input_segments)
   end
 
   defp append_hint(instruction, nil), do: instruction
@@ -255,13 +250,9 @@ defmodule Dsxir.Adapter.Json do
   defp render_demo(signature, %Dsxir.Example{data: data}), do: render_demo(signature, data)
 
   defp render_demo(signature, demo) when is_map(demo) do
-    Runtime.fields(signature)
-    |> Enum.map_join("\n", fn f ->
-      value = Map.get(demo, f.name)
-      "#{f.name}: #{render_value(value)}"
-    end)
+    signature
+    |> Runtime.fields()
+    |> Enum.map(fn f -> ["#{f.name}: " | Content.render_value(Map.get(demo, f.name))] end)
+    |> Enum.intersperse("\n")
   end
-
-  defp render_value(v) when is_binary(v), do: v
-  defp render_value(v), do: Jason.encode!(v)
 end
