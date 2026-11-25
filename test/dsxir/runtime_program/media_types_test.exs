@@ -22,12 +22,6 @@ defmodule Dsxir.RuntimeProgram.MediaTypesTest do
     Code.ensure_loaded!(Dsxir.Predictor.Predict)
 
     fields = Dsxir.Signature.Runtime.fields(MediaSignature)
-
-    fields =
-      Enum.map(fields, fn field ->
-        if field.kind == :output, do: %{field | type: "str"}, else: field
-      end)
-
     signature = %Compiled{fields: fields}
 
     program = %RuntimeProgram{
@@ -64,5 +58,48 @@ defmodule Dsxir.RuntimeProgram.MediaTypesTest do
     assert [%Node{signature: %Compiled{fields: [image, images | _]}}] = rebuilt.nodes
     assert %Zoi.Types.Struct{module: Dsxir.Image} = image.zoi
     assert Dsxir.Media.media_field?(images)
+  end
+
+  test "chain of thought compiled signature with an image input round-trips through JSON" do
+    Code.ensure_loaded!(Dsxir.Predictor.ChainOfThought)
+
+    program = %RuntimeProgram{
+      id: "cot-media",
+      version: <<0::256>>,
+      inputs: [
+        %FieldSpec{name: :photo, type: "image"},
+        %FieldSpec{name: :photos, type: {:list, Dsxir.Image}},
+        %FieldSpec{name: :document, type: Dsxir.File}
+      ],
+      outputs: [%FieldSpec{name: :answer, type: :string}],
+      nodes: [
+        %Node{
+          name: :predict,
+          impl: Dsxir.Predictor.ChainOfThought,
+          signature: Dsxir.Predictor.ChainOfThought.augment(MediaSignature)
+        }
+      ],
+      edges: [
+        %Edge{from: {:program_input, :photo}, to: {:node, :predict, :photo}},
+        %Edge{from: {:program_input, :photos}, to: {:node, :predict, :photos}},
+        %Edge{from: {:program_input, :document}, to: {:node, :predict, :document}},
+        %Edge{from: {:node, :predict, :answer}, to: {:program_output, :answer}}
+      ]
+    }
+
+    program = %{program | version: RuntimeProgram.version!(program)}
+
+    restored =
+      program
+      |> RuntimeProgram.to_artifact_blob()
+      |> Jason.encode!()
+      |> Jason.decode!()
+      |> RuntimeProgram.from_artifact_blob()
+
+    assert [%Node{signature: %Compiled{fields: fields}}] = restored.nodes
+    fields = Map.new(fields, &{&1.name, &1})
+    assert %Zoi.Types.String{} = fields.reasoning.zoi
+    assert %Zoi.Types.String{} = fields.answer.zoi
+    assert %Zoi.Types.Struct{module: Dsxir.Image} = fields.photo.zoi
   end
 end

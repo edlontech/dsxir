@@ -54,7 +54,7 @@ defmodule Dsxir.RuntimeProgram.Canonical do
   def encode_term_for_test(term), do: encode_term(term)
 
   defp encode_field_for_hash(%FieldSpec{name: name, type: type}) do
-    encode_map(%{"name" => name, "type" => type})
+    encode_map(%{"name" => name, "type" => Dsxir.RuntimeProgram.encode_type(type)})
   end
 
   defp encode_node(%Node{} = n) do
@@ -79,7 +79,7 @@ defmodule Dsxir.RuntimeProgram.Canonical do
 
   defp encode_signature(%Compiled{fields: fields, instruction: instruction}) do
     %{
-      "fields" => Enum.map(fields, &field_for_hash/1),
+      "fields" => fields |> Enum.sort_by(&(&1.kind != :input)) |> Enum.map(&field_for_hash/1),
       "instruction" => instruction
     }
   end
@@ -87,7 +87,7 @@ defmodule Dsxir.RuntimeProgram.Canonical do
   defp field_for_hash(field) do
     %{
       "name" => field.name,
-      "type" => field.type,
+      "type" => Dsxir.RuntimeProgram.encode_type(field.type),
       "kind" => field.kind
     }
   end
