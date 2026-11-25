@@ -283,6 +283,8 @@ if Code.ensure_loaded?(Sycophant) do
       %Content.Document{url: url, file_id: file_id, media_type: media_type, name: filename}
     end
 
+    defp to_part(other), do: other
+
     defp normalize_role(role) when is_atom(role), do: role
     defp normalize_role("user"), do: :user
     defp normalize_role("system"), do: :system

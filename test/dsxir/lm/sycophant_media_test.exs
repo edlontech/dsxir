@@ -67,6 +67,17 @@ defmodule Dsxir.LM.SycophantMediaTest do
              Impl.generate_text([model: "m"], [%{role: :user, content: content}], [])
   end
 
+  test "passes native content parts through unchanged" do
+    part = %Content.Text{text: "hi"}
+
+    expect(Sycophant, :generate_text, fn "m", [%Sycophant.Message{content: [^part]}], _ ->
+      {:ok, %Sycophant.Response{text: "ok", context: %Sycophant.Context{messages: []}}}
+    end)
+
+    assert {:ok, "ok", _} =
+             Impl.generate_text([model: "m"], [%{role: :user, content: [part]}], [])
+  end
+
   test "generate_object converts media content" do
     expect(Sycophant, :generate_object, fn _, messages, _, _ ->
       assert [%Sycophant.Message{content: [%Content.Image{url: "https://example.test/image"}]}] =
