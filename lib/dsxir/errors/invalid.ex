@@ -3,6 +3,17 @@ defmodule Dsxir.Errors.Invalid do
   use Splode.ErrorClass, class: :invalid
 end
 
+defmodule Dsxir.Errors.Invalid.Input do
+  @moduledoc "Raised when an input value does not match its expected type."
+  use Splode.Error, fields: [:field, :expected, :value], class: :invalid
+
+  @type t :: %__MODULE__{field: atom() | nil, expected: term(), value: term()}
+
+  def message(%{field: field, expected: expected}) do
+    "invalid input: field=#{inspect(field)} expected=#{inspect(expected)}"
+  end
+end
+
 defmodule Dsxir.Errors.Invalid.Configuration do
   @moduledoc "Raised when `Dsxir.configure/1` or runtime settings receive an unknown or malformed key."
   use Splode.Error, fields: [:key, :value, :reason], class: :invalid
