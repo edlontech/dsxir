@@ -3,6 +3,7 @@ defmodule Dsxir.Adapter.Content do
 
   @type segment :: Dsxir.Adapter.segment()
 
+  @doc false
   @spec join([segment() | list()]) :: String.t() | [segment()]
   def join(segments) do
     merged =
@@ -21,6 +22,7 @@ defmodule Dsxir.Adapter.Content do
     end
   end
 
+  @doc false
   @spec user_content([[segment() | list()]], [segment() | list()]) :: String.t() | [segment()]
   def user_content(rendered_demos, input_segments) do
     case rendered_demos |> Enum.intersperse("\n\n") |> join() do
@@ -29,6 +31,7 @@ defmodule Dsxir.Adapter.Content do
     end
   end
 
+  @doc false
   @spec render_value(term()) :: [segment()]
   def render_value(%module{} = media) when module in [Dsxir.Image, Dsxir.File] do
     if Dsxir.Media.valid?(media),

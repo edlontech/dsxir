@@ -15,6 +15,7 @@ defmodule Dsxir.Media do
     ".json" => "application/json"
   }
 
+  @doc false
   @spec media?(term()) :: boolean()
   def media?(%Dsxir.Image{}), do: true
   def media?(%Dsxir.File{}), do: true
@@ -29,9 +30,11 @@ defmodule Dsxir.Media do
 
   defp media_list?(_), do: false
 
+  @doc false
   @spec media_field?(Dsxir.Signature.Field.t()) :: boolean()
   def media_field?(field), do: expected_type(field) != nil
 
+  @doc false
   @spec expected_type(Dsxir.Signature.Field.t()) :: module() | {:list, module()} | nil
   def expected_type(%Dsxir.Signature.Field{zoi: %Zoi.Types.Struct{module: module}})
       when module in [Dsxir.Image, Dsxir.File],
@@ -45,6 +48,7 @@ defmodule Dsxir.Media do
 
   def expected_type(_), do: nil
 
+  @doc false
   @spec valid?(Dsxir.Image.t() | Dsxir.File.t()) :: boolean()
   def valid?(%Dsxir.Image{data: data, url: url, media_type: type}) do
     (nonempty?(data) and is_nil(url) and nonempty?(type)) or (is_nil(data) and nonempty?(url))
@@ -59,6 +63,7 @@ defmodule Dsxir.Media do
 
   defp nonempty?(value), do: is_binary(value) and byte_size(value) > 0
 
+  @doc false
   @spec placeholder(Dsxir.Image.t() | Dsxir.File.t()) :: String.t()
   def placeholder(%Dsxir.Image{media_type: type, url: url}),
     do: "<image #{type || redact(url)}>"
@@ -82,6 +87,7 @@ defmodule Dsxir.Media do
 
   defp redact(value), do: value
 
+  @doc false
   def inspect_media(label, data, parts) do
     size =
       if is_binary(data), do: :erlang.float_to_binary(byte_size(data) / 1024, decimals: 1) <> "KB"
@@ -90,6 +96,7 @@ defmodule Dsxir.Media do
       Enum.join(Enum.filter(Enum.map(parts, &redact/1) ++ [size], &is_binary/1), " ") <> ">"
   end
 
+  @doc false
   def encode(value, tag, opts) do
     map =
       value
@@ -104,6 +111,7 @@ defmodule Dsxir.Media do
     Jason.Encode.map(map, opts)
   end
 
+  @doc false
   @spec decode(term()) :: term()
   def decode(%{"__dsxir_media__" => "image"} = map) do
     %Dsxir.Image{data: decode_data(map), url: map["url"], media_type: map["media_type"]}
@@ -135,10 +143,12 @@ defmodule Dsxir.Media do
   defp raise_invalid_data,
     do: raise(Dsxir.Errors.Invalid.Configuration, key: :media, reason: :invalid_media_data)
 
+  @doc false
   @spec media_type_for(Path.t()) :: {:ok, String.t()} | :error
   def media_type_for(path),
     do: Map.fetch(@media_types, path |> Path.extname() |> String.downcase())
 
+  @doc false
   def read_path(path, opts) do
     with {:ok, data} <- File.read(path),
          true <- data != <<>> || {:error, :einval},
@@ -160,6 +170,7 @@ defmodule Dsxir.Media do
     end
   end
 
+  @doc false
   def raise_path_error(path, :unknown_media_type),
     do: raise(ArgumentError, "unknown media type for #{path}")
 
