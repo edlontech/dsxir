@@ -154,6 +154,19 @@ defmodule Dsxir.Optimizer.SIMBA.Strategy.AppendDemoTest do
       assert ex.data.q == value
     end
 
+    test "keeps non-string input values such as media unchanged" do
+      program = make_program([:pred_a])
+      image = Dsxir.Image.from_binary(<<1, 2, 3>>, "image/png")
+      trace = [make_entry(:pred_a, %{q: image, pages: [image]}, %{a: "answer"})]
+      bucket = make_bucket(trace, 0.9)
+
+      {:ok, updated} = AppendDemo.apply(bucket, program, ctx(0.5))
+
+      [%Demo{example: ex}] = Program.get_state(updated, :pred_a).demos
+      assert ex.data.q == image
+      assert ex.data.pages == [image]
+    end
+
     test "only truncates input fields, not output fields" do
       program = make_program([:pred_a])
       long_output = String.duplicate("z", 20)

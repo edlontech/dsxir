@@ -8,8 +8,9 @@ defmodule Dsxir.Optimizer.SIMBA.Strategy.AppendDemo do
   then one demo per predictor is appended). Skips when the top trajectory score
   is at or below the mini-batch 10th percentile.
 
-  Input field values whose `to_string` length exceeds `ctx.demo_input_field_maxlen`
-  are sliced and suffixed with `"\\n\\t\\t... <TRUNCATED FOR BREVITY>"`.
+  String input field values longer than `ctx.demo_input_field_maxlen` are sliced
+  and suffixed with `"\\n\\t\\t... <TRUNCATED FOR BREVITY>"`. Other values,
+  such as media, are kept as they are.
   """
 
   @behaviour Dsxir.Optimizer.SIMBA.Strategy
@@ -43,14 +44,14 @@ defmodule Dsxir.Optimizer.SIMBA.Strategy.AppendDemo do
   end
 
   defp maybe_truncate(inputs, maxlen) when is_integer(maxlen) and maxlen > 0 do
-    Map.new(inputs, fn {k, v} ->
-      str = to_string(v)
+    Map.new(inputs, fn
+      {k, v} when is_binary(v) ->
+        if String.length(v) > maxlen,
+          do: {k, String.slice(v, 0, maxlen) <> @truncation_marker},
+          else: {k, v}
 
-      if String.length(str) > maxlen do
-        {k, String.slice(str, 0, maxlen) <> @truncation_marker}
-      else
-        {k, v}
-      end
+      pair ->
+        pair
     end)
   end
 
