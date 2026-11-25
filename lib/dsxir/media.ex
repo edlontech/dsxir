@@ -69,10 +69,14 @@ defmodule Dsxir.Media do
       ">"
   end
 
-  defp redact("data:" <> _ = url) do
-    case :binary.split(url, ",") do
-      [prefix, _] -> prefix <> ",..."
-      [_] -> "data:..."
+  defp redact(<<scheme::binary-size(5), _::binary>> = url) when is_binary(url) do
+    if String.downcase(scheme) == "data:" do
+      case :binary.split(url, ",") do
+        [prefix, _] -> prefix <> ",..."
+        [_] -> "data:..."
+      end
+    else
+      url
     end
   end
 

@@ -130,5 +130,9 @@ defmodule Dsxir.MediaTest do
     assert Media.placeholder(file) == "<file data:application/pdf;base64,...>"
     assert inspect(image) == "#Dsxir.Image<data:image/png;base64,...>"
     refute inspect(file) =~ "QUJD"
+
+    upper = Dsxir.Image.new("DATA:image/png;base64," <> Base.encode64("secret"))
+    assert Media.placeholder(upper) == "<image DATA:image/png;base64,...>"
+    refute inspect(upper) =~ Base.encode64("secret")
   end
 end
