@@ -1,7 +1,8 @@
 defmodule Dsxir.Predictor.Predict do
   @moduledoc """
   Atomic predictor: format with the configured adapter, dispatch through the
-  LM, parse, validate, wrap in a `%Dsxir.Prediction{}`.
+  LM, parse, validate, wrap in a `%Dsxir.Prediction{}`. Media inputs are
+  validated before dispatching to the LM.
 
   Telemetry spans:
 
@@ -79,6 +80,8 @@ defmodule Dsxir.Predictor.Predict do
     )
 
     try do
+      validate_media_inputs!(signature, inputs)
+
       case run_adapter(state, signature, inputs, adapter, opts) do
         {:ok, fields, usage, payload} ->
           prediction = build_prediction(fields, payload, usage)
@@ -129,13 +132,38 @@ defmodule Dsxir.Predictor.Predict do
         Dsxir.Errors.LM.Authentication,
         Dsxir.Errors.LM.RateLimited,
         Dsxir.Errors.LM.ContextWindow,
-        Dsxir.Errors.Invalid.Configuration
+        Dsxir.Errors.Invalid.Configuration,
+        Dsxir.Errors.Invalid.Input
       ] ->
         stamped = stamp_path(e, Keyword.get(opts, :path, []))
         emit_exception(span_metadata, stamped, start_time, __STACKTRACE__)
         reraise stamped, __STACKTRACE__
     end
   end
+
+  defp validate_media_inputs!(signature, inputs) do
+    signature
+    |> Dsxir.Signature.Runtime.inputs()
+    |> Enum.filter(&Dsxir.Media.media_field?/1)
+    |> Enum.each(fn field ->
+      expected = Dsxir.Media.expected_type(field)
+      value = Map.get(inputs, field.name)
+
+      unless valid_media_input?(value, expected) do
+        raise %Dsxir.Errors.Invalid.Input{field: field.name, expected: expected, value: value}
+      end
+    end)
+  end
+
+  defp valid_media_input?([], {:list, _module}), do: true
+
+  defp valid_media_input?([head | tail], {:list, module}),
+    do: valid_media_input?(head, module) and valid_media_input?(tail, {:list, module})
+
+  defp valid_media_input?(value, module) when is_atom(module),
+    do: is_struct(value, module) and Dsxir.Media.valid?(value)
+
+  defp valid_media_input?(_, _), do: false
 
   defp run_adapter(state, signature, inputs, adapter, opts) do
     opts2 = Keyword.put(opts, :instruction_override, state.instructions_override)
