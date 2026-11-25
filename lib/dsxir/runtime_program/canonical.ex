@@ -7,6 +7,10 @@ defmodule Dsxir.RuntimeProgram.Canonical do
 
     * Map keys are sorted alphabetically before being encoded.
     * Atoms are encoded as binaries to avoid coupling to the BEAM atom table.
+    * Field types are encoded in the signature string grammar, so `:string`
+      and `"str"` hash the same, as do `{:list, Dsxir.Image}` and
+      `"list[image]"`. A program built in code hashes the same as its reloaded
+      artifact.
     * Tuples are encoded as `["__tuple__", elems...]`.
     * Non-semantic fields are excluded — `description` on `FieldSpec` and on the
       program's `metadata`. Other metadata is included.
