@@ -7,12 +7,18 @@ defmodule Dsxir.Adapter do
 
     * `Dsxir.Adapter.Chat` — `[[ ## marker ## ]]` text protocol, default.
     * `Dsxir.Adapter.Json` — provider-native structured output, added later.
+
+  A message `:content` is a plain string for text-only prompts. When the
+  inputs or demos carry `Dsxir.Image` or `Dsxir.File` values, the user message
+  content is instead an ordered list of segments: binaries interleaved with the
+  media structs, never two binaries in a row. System messages are always
+  strings.
   """
 
   @type messages :: [
           %{
             required(:role) => atom(),
-            required(:content) => String.t(),
+            required(:content) => String.t() | [Dsxir.Adapter.Content.segment()],
             optional(atom()) => any()
           }
         ]
