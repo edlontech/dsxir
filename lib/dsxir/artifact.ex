@@ -18,6 +18,8 @@ defmodule Dsxir.Artifact do
   *sources* only — never parsed ASTs. On load the runtime program is
   re-validated end-to-end so guard sources are re-parsed and type-checked.
 
+  Inline media is stored as base64 with no size limit.
+
   `encode/1` always emits format_version "2"; saving as v1 is unsupported.
   `decode/2` and `decode_and_hydrate/2` upgrade v1 (legacy unwrapped
   per-predictor maps) on the fly by inferring `source_kind: "module"`.
@@ -574,6 +576,13 @@ defmodule Dsxir.Artifact do
       {:error, exc} ->
         {:error, exc}
     end
+  rescue
+    exc in Errors.Invalid.Configuration ->
+      if exc.key == :media and exc.reason == :invalid_media_data do
+        {:error, exc}
+      else
+        reraise exc, __STACKTRACE__
+      end
   end
 
   defp build_demos(demo_maps, input_names) when is_list(demo_maps) do
@@ -582,7 +591,9 @@ defmodule Dsxir.Artifact do
 
   defp build_demo(demo, input_names) do
     {kind_string, rest} = Map.pop(demo, "_kind", "labeled")
+
     data = Map.new(rest, &reatomize_key/1)
+
     example = Dsxir.Example.new(data, input_keys: input_names)
 
     case kind_string do
@@ -592,10 +603,10 @@ defmodule Dsxir.Artifact do
   end
 
   defp reatomize_key({k, v}) do
-    case safe_existing_atom(k) do
-      nil -> {k, v}
-      atom -> {atom, v}
-    end
+    {atom_or_keep(k), Dsxir.Media.decode(v)}
+  rescue
+    exc in Errors.Invalid.Configuration ->
+      reraise %{exc | value: k}, __STACKTRACE__
   end
 
   defp hydrate_metadata(payload) when is_map(payload) do
@@ -721,6 +732,7 @@ defmodule Dsxir.Artifact do
 
   defp decode_entry(%{"embedding" => embedding, "example" => example_data}, input_names) do
     data = Map.new(example_data, &reatomize_key/1)
+
     %Entry{embedding: embedding, example: Dsxir.Example.new(data, input_keys: input_names)}
   end
 end

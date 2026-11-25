@@ -13,7 +13,8 @@ defmodule Dsxir.DemoStrategy.KNN.EmbedText do
   Each field renders as `"<name>: <value>\\n"`. Values render via:
 
     * `to_string/1` for strings, atoms (including booleans), numbers.
-    * `Jason.encode!/1` for lists and maps.
+    * Media placeholders for images, files, and lists containing only media.
+    * `Jason.encode!/1` for other lists and maps.
     * Raise `Dsxir.Errors.Invalid.Configuration{reason: :unembeddable_input}`
       for opaque structs that aren't enumerable.
 
@@ -50,6 +51,22 @@ defmodule Dsxir.DemoStrategy.KNN.EmbedText do
   defp render_value(v, _key) when is_number(v), do: to_string(v)
 
   defp render_value(v, key) when is_list(v) or is_map(v) do
+    if Dsxir.Media.media?(v) do
+      v |> List.wrap() |> Enum.map_join(" ", &Dsxir.Media.placeholder/1)
+    else
+      render_json(v, key)
+    end
+  end
+
+  defp render_value(v, key) do
+    raise %Errors.Invalid.Configuration{
+      key: :embed_inputs,
+      value: %{field: key, type: inspect(v)},
+      reason: :unembeddable_input
+    }
+  end
+
+  defp render_json(v, key) do
     case Jason.encode(v) do
       {:ok, json} ->
         json
@@ -61,13 +78,5 @@ defmodule Dsxir.DemoStrategy.KNN.EmbedText do
           reason: :unembeddable_input
         }
     end
-  end
-
-  defp render_value(v, key) do
-    raise %Errors.Invalid.Configuration{
-      key: :embed_inputs,
-      value: %{field: key, type: inspect(v)},
-      reason: :unembeddable_input
-    }
   end
 end
