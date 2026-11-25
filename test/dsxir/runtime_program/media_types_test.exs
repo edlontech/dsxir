@@ -97,6 +97,10 @@ defmodule Dsxir.RuntimeProgram.MediaTypesTest do
       |> RuntimeProgram.from_artifact_blob()
 
     assert [%Node{signature: %Compiled{fields: fields}}] = restored.nodes
+
+    assert Enum.map(fields, & &1.name) ==
+             Enum.map(Dsxir.Predictor.ChainOfThought.augment(MediaSignature).fields, & &1.name)
+
     fields = Map.new(fields, &{&1.name, &1})
     assert %Zoi.Types.String{} = fields.reasoning.zoi
     assert %Zoi.Types.String{} = fields.answer.zoi

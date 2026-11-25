@@ -95,9 +95,12 @@ defmodule Dsxir.Signature do
       from_string!(source, instruction: Map.get(blob, "instruction"), atoms: mode)
 
     by_name = Map.new(fields, fn %{"name" => n} = f -> {n, f} end)
+    order = fields |> Enum.with_index() |> Map.new(fn {%{"name" => n}, i} -> {n, i} end)
 
     updated_fields =
-      Enum.map(compiled.fields, fn field ->
+      compiled.fields
+      |> Enum.sort_by(&Map.fetch!(order, Atom.to_string(&1.name)))
+      |> Enum.map(fn field ->
         case Map.fetch(by_name, Atom.to_string(field.name)) do
           {:ok, blob_field} -> %{field | desc: Map.get(blob_field, "desc")}
           :error -> field

@@ -79,7 +79,7 @@ defmodule Dsxir.RuntimeProgram.Canonical do
 
   defp encode_signature(%Compiled{fields: fields, instruction: instruction}) do
     %{
-      "fields" => fields |> Enum.sort_by(&(&1.kind != :input)) |> Enum.map(&field_for_hash/1),
+      "fields" => Enum.map(fields, &field_for_hash/1),
       "instruction" => instruction
     }
   end
