@@ -110,8 +110,17 @@ defmodule Dsxir.Media do
 
   defp decode_data(map) do
     case Map.fetch(map, "data") do
-      {:ok, data} -> Base.decode64!(data)
-      :error -> nil
+      {:ok, data} ->
+        case Base.decode64(data) do
+          {:ok, decoded} ->
+            decoded
+
+          :error ->
+            raise Dsxir.Errors.Invalid.Configuration, key: :media, reason: :invalid_media_data
+        end
+
+      :error ->
+        nil
     end
   end
 
