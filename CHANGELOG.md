@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.6.0-rc.1](https://github.com/edlontech/dsxir/compare/dsxir-v0.6.0-rc...dsxir-v0.6.0-rc.1) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **lm:** requires sycophant ~> 0.10. Custom Dsxir.LM impls may now receive list message content when callers use media inputs.
+
+### Features
+
+* **adapter:** render media inputs as content parts ([554f715](https://github.com/edlontech/dsxir/commit/554f7154a2ec0ab7555d641729d3db1edbcdc532))
+* Added support to ReqLLM ([674fb67](https://github.com/edlontech/dsxir/commit/674fb6726151ce84950a042ea6d43cf9ac30c749))
+* **artifact:** persist media demos and placeholder media in KNN embed text ([d37af41](https://github.com/edlontech/dsxir/commit/d37af4162d6cbef704537acda939ce934eb98d52))
+* **lm:** send media content parts through ReqLLM ([d1d776d](https://github.com/edlontech/dsxir/commit/d1d776d4d99d063f5a821aafa3729f0f956a8d5e))
+* **lm:** send media content parts through Sycophant ([689938e](https://github.com/edlontech/dsxir/commit/689938e6db53e8bf2b94a5b903d567e4e50a24d1))
+* **media:** add Dsxir.Image, Dsxir.File and Invalid.Input ([31a9c17](https://github.com/edlontech/dsxir/commit/31a9c17afdae941ca4f9bf35e56f78d4fce2dc3a))
+* **predict:** validate media inputs before calling the LM ([8b13b23](https://github.com/edlontech/dsxir/commit/8b13b230cfd5b15e2d1805982180529effb57d82))
+* **signature:** accept image and file input field types ([981eea4](https://github.com/edlontech/dsxir/commit/981eea491c17f00ec90a2bff6e06c661b71ec855))
+
+
+### Bug Fixes
+
+* **lm:** pass native Sycophant content parts through ([b3cb56e](https://github.com/edlontech/dsxir/commit/b3cb56e0d79a179e946d3b6b46a10dee26c4f7e3))
+* **media:** redact data URLs and harden media rendering and decoding ([18159e8](https://github.com/edlontech/dsxir/commit/18159e80c60a9a9b7093f6fab940fed1b58917c9))
+* **media:** redact data URLs case-insensitively ([0e2e261](https://github.com/edlontech/dsxir/commit/0e2e261514164ba8ab3f8fc63414db13b1fce8ed))
+* **reACT:** Improved reAct tool parsing ([c941788](https://github.com/edlontech/dsxir/commit/c941788f450761cbb4634ec137f20d898114f4ec))
+* **runtime_program:** encode scalar types in the parser grammar ([31781e9](https://github.com/edlontech/dsxir/commit/31781e9790ca6a687236f0192287d2f471dea7f6))
+* **runtime_program:** match image and file type names when validating edges ([3bc2d28](https://github.com/edlontech/dsxir/commit/3bc2d2877c6699195da8e8c8cb26f1c10b9930de))
+* **runtime_program:** preserve field order when reloading inline signatures ([5a4e6b6](https://github.com/edlontech/dsxir/commit/5a4e6b6ccccb47c6cd83b58a27a66c10b545fa7e))
+* **simba:** keep non-string inputs when truncating demo fields ([54ea87b](https://github.com/edlontech/dsxir/commit/54ea87b98bf5db03cf126a2f51e95848619ae3ec))
+
 ## [0.6.0-rc](https://github.com/edlontech/dsxir/compare/dsxir-v0.5.0...dsxir-v0.6.0-rc) (2026-09-14)
 
 
