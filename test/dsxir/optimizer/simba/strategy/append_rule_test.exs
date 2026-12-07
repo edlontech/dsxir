@@ -171,7 +171,12 @@ defmodule Dsxir.Optimizer.SIMBA.Strategy.AppendRuleTest do
       good = record(0.8, [entry(:answer, %{q: "hi"}, %{a: "good"})])
       bad = record(0.2, [entry(:answer, %{q: "hi"}, %{a: "bad"})])
 
-      assert :skip == AppendRule.apply(bucket(good, bad), program(), ctx())
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert :skip == AppendRule.apply(bucket(good, bad), program(), ctx())
+        end)
+
+      assert log =~ "SIMBA AppendRule reflective LM call failed"
     end
 
     test "skips when the advice output is unparseable" do
