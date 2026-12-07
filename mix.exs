@@ -127,7 +127,7 @@ defmodule Dsxir.MixProject do
           Dsxir.DemoStrategy.KNN.Entry,
           Dsxir.DemoStrategy.KNN.EmbedText
         ],
-        Evaluate: [Dsxir.Evaluate, Dsxir.EvaluationResult, Dsxir.Metric],
+        Evaluate: [Dsxir.Evaluate, Dsxir.EvaluationResult, Dsxir.Metric, Dsxir.Metric.Judge],
         Trace: [Dsxir.Trace],
         Retrieval: [
           Dsxir.Retrieval,
