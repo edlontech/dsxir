@@ -9,11 +9,11 @@ defmodule Dsxir.Optimizer.SIMBA.Strategy.AppendRule do
   trajectory is blanked before rendering so the contrast still favours one side.
 
   The reflective LM runs the `OfferFeedback` signature through the adapter via
-  `Dsxir.Predictor.Predict.forward/4` (the mechanism `Dsxir.Predictor.Refine`
-  uses), and the parsed advice is appended to each predictor's effective
-  instruction through `instructions_override`. A reflective-LM failure or
-  unparseable advice degrades the strategy to `:skip` rather than crashing the
-  optimization step.
+  `Dsxir.Predictor.Predict.forward/4` inside a `Dsxir.Settings.context/2`
+  frame that swaps in `reflective_lm`, and the parsed advice is appended to
+  each predictor's effective instruction through `instructions_override`. A
+  reflective-LM failure or unparseable advice degrades the strategy to `:skip`
+  rather than crashing the optimization step.
   """
 
   @behaviour Dsxir.Optimizer.SIMBA.Strategy
@@ -60,12 +60,14 @@ defmodule Dsxir.Optimizer.SIMBA.Strategy.AppendRule do
     inputs = feedback_inputs(good, bad, program)
 
     {_state, %Prediction{fields: fields}} =
-      Dsxir.Predictor.Predict.forward(
-        %Program.State{},
-        OfferFeedback.signature(),
-        inputs,
-        lm: reflective_lm
-      )
+      Dsxir.Settings.context([lm: reflective_lm], fn ->
+        Dsxir.Predictor.Predict.forward(
+          %Program.State{},
+          OfferFeedback.signature(),
+          inputs,
+          []
+        )
+      end)
 
     OfferFeedback.parse(Map.get(fields, :advice))
   rescue

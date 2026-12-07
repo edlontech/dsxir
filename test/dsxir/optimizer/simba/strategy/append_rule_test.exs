@@ -162,6 +162,26 @@ defmodule Dsxir.Optimizer.SIMBA.Strategy.AppendRuleTest do
     end
   end
 
+  describe "reflective LM" do
+    test "runs the feedback call on reflective_lm, not the task LM" do
+      reflective = {Dsxir.LM.Sycophant, [model: "reflective"]}
+
+      stub(Dsxir.Predictor.Predict, :forward, fn _s, _sig, _i, _o ->
+        send(self(), {:lm_in_call, Dsxir.Settings.resolve(:lm)})
+        {%Program.State{}, %Prediction{fields: %{advice: []}}}
+      end)
+
+      good = record(0.8, [entry(:answer, %{q: "hi"}, %{a: "good"})])
+      bad = record(0.2, [entry(:answer, %{q: "hi"}, %{a: "bad"})])
+
+      Dsxir.context([lm: {Dsxir.LM.Sycophant, [model: "task"]}], fn ->
+        AppendRule.apply(bucket(good, bad), program(), ctx(%{reflective_lm: reflective}))
+      end)
+
+      assert_received {:lm_in_call, ^reflective}
+    end
+  end
+
   describe "failure handling" do
     test "skips when the reflective LM raises a recognized error" do
       stub(Dsxir.Predictor.Predict, :forward, fn _s, _sig, _i, _o ->

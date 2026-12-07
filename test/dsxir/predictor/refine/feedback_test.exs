@@ -78,6 +78,25 @@ defmodule Dsxir.Predictor.Refine.FeedbackTest do
     assert advice == %{summarize: "tighten it"}
   end
 
+  test "runs the feedback call on :feedback_lm, not the task LM" do
+    feedback_lm = {Dsxir.LM.Sycophant, [model: "feedback"]}
+    test_pid = self()
+
+    stub(Dsxir.Predictor.Predict, :forward, fn _s, _sig, _i, _o ->
+      send(test_pid, {:lm_in_call, Dsxir.Settings.resolve(:lm)})
+      {%Program.State{}, %Prediction{fields: %{advice: []}}}
+    end)
+
+    Dsxir.context([lm: {Dsxir.LM.Sycophant, [model: "task"]}], fn ->
+      Feedback.advise(prog(), %{}, %Prediction{fields: %{}}, 0.1, trace(),
+        threshold: 0.9,
+        feedback_lm: feedback_lm
+      )
+    end)
+
+    assert_received {:lm_in_call, ^feedback_lm}
+  end
+
   test "degrades to %{} when the trace is malformed" do
     stub(Dsxir.Predictor.Predict, :forward, fn _s, _sig, _i, _o ->
       {%Program.State{}, %Prediction{fields: %{advice: []}}}

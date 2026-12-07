@@ -33,12 +33,14 @@ defmodule Dsxir.Predictor.Refine.Feedback do
       }
 
       {_state, %Prediction{fields: fields}} =
-        Dsxir.Predictor.Predict.forward(
-          %Program.State{},
-          OfferFeedback.signature(),
-          feedback_inputs,
-          lm: feedback_lm
-        )
+        Settings.context([lm: feedback_lm], fn ->
+          Dsxir.Predictor.Predict.forward(
+            %Program.State{},
+            OfferFeedback.signature(),
+            feedback_inputs,
+            []
+          )
+        end)
 
       fields |> Map.get(:advice) |> fold_advice(valid_names)
     rescue
