@@ -43,30 +43,55 @@ defmodule Dsxir.Predictor.Ensemble do
 
   @default_timeout 30_000
 
-  @doc "Majority-vote reducer. Votes on the full `fields` map, or a single field via `field:`. Ties break by first occurrence."
+  @doc """
+  Majority-vote reducer. Returns the first prediction holding the most common
+  value. Ties break by first occurrence.
+
+  ## Options
+
+    * `:field` - vote on this output field. Defaults to the full `fields` map.
+    * `:normalize` - `(term() -> term() | nil)` applied to each vote before
+      counting. Votes normalized to `nil` are ignored, unless every vote is
+      `nil`. Defaults to `Dsxir.Metric.normalize_text/1` on strings (also on
+      the string values of the fields map), mapping empty results to `nil`, so
+      `"Yes."` and `"yes"` count as the same vote. Pass `nil` to compare raw
+      values.
+  """
   @spec majority([Prediction.t()], keyword()) :: Prediction.t()
   def majority(predictions, opts \\ [])
 
   def majority([_ | _] = predictions, opts) do
     field = Keyword.get(opts, :field)
-    key = fn pred -> vote_key(pred, field) end
+    normalize = Keyword.get(opts, :normalize, &default_normalize/1) || (& &1)
+    keys = Enum.map(predictions, &normalize.(vote_value(&1, field)))
 
-    counts =
-      Enum.reduce(predictions, %{}, fn pred, acc ->
-        Map.update(acc, key.(pred), 1, &(&1 + 1))
-      end)
+    votes =
+      case Enum.reject(keys, &is_nil/1) do
+        [] -> keys
+        present -> present
+      end
 
-    winning =
-      predictions
-      |> Enum.map(key)
-      |> Enum.uniq()
-      |> Enum.max_by(&Map.fetch!(counts, &1))
+    counts = Enum.frequencies(votes)
+    winning = votes |> Enum.uniq() |> Enum.max_by(&Map.fetch!(counts, &1))
 
-    Enum.find(predictions, fn pred -> key.(pred) == winning end)
+    {_key, pred} = keys |> Enum.zip(predictions) |> Enum.find(fn {k, _} -> k == winning end)
+    pred
   end
 
-  defp vote_key(%Prediction{fields: fields}, nil), do: fields
-  defp vote_key(%Prediction{fields: fields}, field), do: Map.get(fields, field)
+  defp vote_value(%Prediction{fields: fields}, nil), do: fields
+  defp vote_value(%Prediction{fields: fields}, field), do: Map.get(fields, field)
+
+  defp default_normalize(value) when is_binary(value) do
+    case Dsxir.Metric.normalize_text(value) do
+      "" -> nil
+      text -> text
+    end
+  end
+
+  defp default_normalize(value) when is_map(value) and not is_struct(value),
+    do: Map.new(value, fn {k, v} -> {k, default_normalize(v)} end)
+
+  defp default_normalize(value), do: value
 
   @doc "Run each program in `programs` over `inputs` concurrently and reduce the survivors."
   @spec run([Program.t()], map(), keyword()) :: Prediction.t() | [Prediction.t()]

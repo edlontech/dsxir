@@ -52,6 +52,38 @@ defmodule Dsxir.Predictor.EnsembleTest do
       preds = [pred(%{answer: "x", n: 1}), pred(%{answer: "x", n: 2})]
       assert %Prediction{fields: %{answer: "x", n: 1}} = Ensemble.majority(preds, field: :answer)
     end
+
+    test "normalizes string votes by default" do
+      preds = [pred(%{answer: "no"}), pred(%{answer: "Yes."}), pred(%{answer: "yes"})]
+      assert %Prediction{fields: %{answer: "Yes."}} = Ensemble.majority(preds)
+      assert %Prediction{fields: %{answer: "Yes."}} = Ensemble.majority(preds, field: :answer)
+    end
+
+    test "compares raw values when :normalize is nil" do
+      preds = [pred(%{answer: "no"}), pred(%{answer: "Yes."}), pred(%{answer: "yes"})]
+      assert %Prediction{fields: %{answer: "no"}} = Ensemble.majority(preds, normalize: nil)
+    end
+
+    test "ignores votes that normalize to nil unless all do" do
+      preds = [pred(%{answer: ""}), pred(%{answer: "!"}), pred(%{answer: "b"})]
+      assert %Prediction{fields: %{answer: "b"}} = Ensemble.majority(preds, field: :answer)
+
+      blanks = [pred(%{answer: ""}), pred(%{answer: "?"})]
+      assert %Prediction{fields: %{answer: ""}} = Ensemble.majority(blanks, field: :answer)
+    end
+
+    test "passes non-string values through the default normalizer" do
+      preds = [pred(%{answer: 1}), pred(%{answer: 2}), pred(%{answer: 2})]
+      assert %Prediction{fields: %{answer: 2}} = Ensemble.majority(preds, field: :answer)
+    end
+
+    test "accepts a custom :normalize function" do
+      preds = [pred(%{answer: 1}), pred(%{answer: 3}), pred(%{answer: 2})]
+      parity = fn n -> rem(n, 2) end
+
+      assert %Prediction{fields: %{answer: 1}} =
+               Ensemble.majority(preds, field: :answer, normalize: parity)
+    end
   end
 
   describe "run/3" do

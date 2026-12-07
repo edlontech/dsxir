@@ -39,4 +39,19 @@ defmodule Dsxir.MetricTest do
     assert Dsxir.Metric.apply(metric, ex(), pred(), [{:p, %{}, %{}, []}]) == 1.0
     assert Dsxir.Metric.apply(metric, ex(), pred(), nil) == 0.0
   end
+
+  describe "normalize_text/1" do
+    test "lowercases, strips punctuation and articles, collapses whitespace" do
+      assert Dsxir.Metric.normalize_text("The,  Eiffel  Tower!") == "eiffel tower"
+      assert Dsxir.Metric.normalize_text("An apple a day") == "apple day"
+    end
+
+    test "keeps articles inside words" do
+      assert Dsxir.Metric.normalize_text("Theatre and anthem") == "theatre and anthem"
+    end
+
+    test "applies NFD so precomposed and decomposed forms match" do
+      assert Dsxir.Metric.normalize_text("Caf\u00e9") == Dsxir.Metric.normalize_text("Cafe\u0301")
+    end
+  end
 end

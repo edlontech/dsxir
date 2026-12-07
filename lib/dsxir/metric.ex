@@ -49,6 +49,25 @@ defmodule Dsxir.Metric do
     end
   end
 
+  @doc """
+  Normalize text for answer comparison, as DSPy's `normalize_text`: Unicode
+  NFD, lowercase, strip ASCII punctuation, drop the English articles "a",
+  "an" and "the", and collapse whitespace.
+
+      iex> Dsxir.Metric.normalize_text("The,  Eiffel  Tower!")
+      "eiffel tower"
+  """
+  @spec normalize_text(String.t()) :: String.t()
+  def normalize_text(text) when is_binary(text) do
+    text
+    |> String.normalize(:nfd)
+    |> String.downcase()
+    |> String.replace(~r/[[:punct:]]/, "")
+    |> String.replace(~r/\b(a|an|the)\b/u, " ")
+    |> String.split()
+    |> Enum.join(" ")
+  end
+
   defp coerce(true, _example), do: 1.0
   defp coerce(false, _example), do: 0.0
   defp coerce(n, _example) when is_integer(n), do: n * 1.0

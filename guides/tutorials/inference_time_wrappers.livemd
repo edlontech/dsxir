@@ -263,7 +263,9 @@ $1.00-difference trap, not just asked again.
 concurrently over the same inputs, and reduces the survivors. Unlike the
 reward-sampling wrappers, it does not score attempts — it combines them.
 The built-in `Dsxir.Predictor.Ensemble.majority/2` reducer votes; ties
-break by first occurrence.
+break by first occurrence. String votes are normalized first (lowercase, no
+punctuation or articles), so `"Yes."` and `"yes"` count together. That also
+merges `"1.5"` with `"15"`; pass `normalize: nil` to compare raw values.
 
 Here the "ensemble" is the same Chain-of-Thought program sampled five
 times. At `temperature: 1.0` each run reasons independently, and the
