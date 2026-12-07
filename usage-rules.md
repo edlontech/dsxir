@@ -179,6 +179,9 @@ returns `{:ok, compiled_program, stats}` — a normal `%Dsxir.Program{}`.
 - `LabeledFewShot` — samples demos from labeled data; no LM calls.
 - `BootstrapFewShot` — trace-driven demo synthesis with diversity. Honors
   `degraded_demos:` (`:exclude` by default) for runtime-program skipped chains.
+- `BootstrapFewShotWithRandomSearch` — DSPy's `BootstrapRS`: scores
+  `num_candidate_programs + 3` few-shot candidates on `:valset` (default:
+  trainset) and returns the best; `stats.candidates` lists all, best first.
 - `KNNFewShot` — nearest-neighbor demo selection.
 - `MIPROv2` — joint instruction + demo search. Takes `auto: :light | :medium |
   :heavy`; overrides include `:proposer_lm`, `:sampler`, `:batch_size`, `:seed`.

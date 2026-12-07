@@ -24,6 +24,31 @@ Dsxir.save!(compiled, "qa.v1.json")
 `Dsxir.Optimizer.BootstrapFewShot` (trace-driven, with diversity) are
 the two v0 few-shot optimizers.
 
+`Dsxir.Optimizer.BootstrapFewShotWithRandomSearch` (DSPy's `BootstrapRS`)
+builds `num_candidate_programs + 3` candidates (zero-shot, labeled-only,
+unshuffled bootstrap, and seeded shuffles with a random demo count), scores
+each on `:valset` (default: the trainset), and returns the best:
+
+```elixir
+{:ok, best, stats} =
+  Dsxir.compile(
+    Dsxir.Optimizer.BootstrapFewShotWithRandomSearch,
+    prog,
+    trainset,
+    &MyApp.Metric.f1/3,
+    num_candidate_programs: 8,
+    valset: valset
+  )
+
+stats.candidates
+#=> [%{seed: 3, score: 82.5, eval_errors: 0, program: %Dsxir.Program{}}, ...]
+```
+
+`stats.candidates` is sorted best first, so the top programs can feed an
+ensemble. A non-zero `eval_errors` means some valset rows failed and scored
+`0.0`, so that candidate's score is too low. It supports resumable sessions
+via `Dsxir.OptimizerSession`.
+
 ## MIPROv2
 
 `Dsxir.Optimizer.MIPROv2` jointly searches over candidate instructions

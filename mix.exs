@@ -106,6 +106,8 @@ defmodule Dsxir.MixProject do
           Dsxir.Optimizer.LabeledFewShot,
           Dsxir.Optimizer.BootstrapFewShot,
           Dsxir.Optimizer.BootstrapFewShot.Sampler,
+          Dsxir.Optimizer.BootstrapFewShotWithRandomSearch,
+          Dsxir.Optimizer.BootstrapFewShotWithRandomSearch.Sampler,
           Dsxir.Optimizer.KNNFewShot,
           Dsxir.Optimizer.MIPROv2,
           Dsxir.Optimizer.MIPROv2.Sampler,
