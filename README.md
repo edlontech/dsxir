@@ -72,6 +72,8 @@ pred[:answer]
   context, and `call_plugs`.
 - [Telemetry](guides/telemetry.md) — the canonical event vocabulary and
   cost measurements.
+- [LM cache](guides/lm_cache.md) — opt-in disk cache for LM responses,
+  so reruns and optimizer compiles do not pay twice.
 
 ## Tutorials
 

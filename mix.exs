@@ -64,6 +64,7 @@ defmodule Dsxir.MixProject do
         "guides/optimizers.md",
         "guides/multi_tenant.md",
         "guides/telemetry.md",
+        "guides/lm_cache.md",
         "guides/runtime_programs.md",
         "guides/tutorials/cost_tracking.livemd",
         "guides/tutorials/email_extraction.livemd",

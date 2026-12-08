@@ -20,6 +20,10 @@ defmodule Dsxir.Settings do
   unchanged. Per-request tenant data flows through `context/2`.
   The `:lm` field has shape `nil | {impl_module :: module(), config :: keyword()}` (see
   `Dsxir.LM`); credentials live in the config keyword list, not at the top level.
+
+  `:cache` (default `true`) is a bypass switch for `Dsxir.LM.Cache`: `false` skips
+  the LM cache for the scope. It does not turn the cache on; enabling lives in
+  application config (`config :dsxir, Dsxir.LM.Cache, enabled: true`).
   """
 
   require Logger

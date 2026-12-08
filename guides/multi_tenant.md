@@ -33,7 +33,10 @@ Notes:
   (both top-level and nested inside `:metadata`) and `:lm` tuples whose
   config carries a non-nil `:api_key`. Tenant data flows through
   `Dsxir.context/2`.
-- `cache: false` is the recommended default inside tenant contexts.
+- The LM cache is opt-in (see [LM cache](lm_cache.md)). Its keys include
+  the credentials passed in the `:lm` config, so tenants with different
+  explicit keys never share entries. Credentials read from the environment
+  are not part of the key. `cache: false` bypasses it for the scope.
 - `call_plugs` is the hook point for quota, audit, and rate-limit
   policies. v0 ships the hook only — consumers write their own plugs
   as 1-arity functions `(%Dsxir.CallContext{} -> :ok | {:halt, reason})`.

@@ -30,7 +30,7 @@ defmodule Dsxir.LM do
   one `:text_delta`. `cache: false` per call, in the `:lm` config tuple, or in a
   `Dsxir.context/2` frame bypasses it. Credentials only contribute to the hashed
   key; responses are stored, requests are not. `Dsxir.LM.Cache.clear/0` removes
-  all entries. See the LM cache guide for details.
+  all entries. See the [LM cache guide](lm_cache.md) for details.
   """
 
   @type config :: keyword()
