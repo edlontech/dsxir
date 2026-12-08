@@ -32,9 +32,11 @@ defmodule Dsxir.Optimizer.COPRO.Proposer.Basic do
     baseline = current || ""
     prompt = render_prompt(decl, baseline, n)
 
-    case lm_module.generate_text(lm_config, [%{role: "user", content: prompt}],
-           temperature: temperature
-         ) do
+    messages = [%{role: "user", content: prompt}]
+
+    case Dsxir.Settings.context([lm: {lm_module, lm_config}], fn ->
+           Dsxir.LM.generate_text(messages, temperature: temperature)
+         end) do
       {:ok, text, _usage} ->
         proposed = Proposer.parse(text)
         {:ok, Proposer.pad([baseline | proposed], n, baseline)}

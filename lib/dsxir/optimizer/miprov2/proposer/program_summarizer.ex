@@ -29,7 +29,11 @@ defmodule Dsxir.Optimizer.MIPROv2.Proposer.ProgramSummarizer do
     #{body}
     """
 
-    case lm_module.generate_text(lm_config, [%{role: "user", content: prompt}], []) do
+    messages = [%{role: "user", content: prompt}]
+
+    case Dsxir.Settings.context([lm: {lm_module, lm_config}], fn ->
+           Dsxir.LM.generate_text(messages, [])
+         end) do
       {:ok, text, _usage} -> {:ok, text}
       {:error, exception} -> {:error, exception}
     end

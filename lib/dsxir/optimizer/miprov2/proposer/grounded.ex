@@ -40,7 +40,11 @@ defmodule Dsxir.Optimizer.MIPROv2.Proposer.Grounded do
              is_atom(lm_module) and is_list(lm_config) do
     prompt = render_prompt(psum, dsum, decl, tip, n)
 
-    case lm_module.generate_text(lm_config, [%{role: "user", content: prompt}], []) do
+    messages = [%{role: "user", content: prompt}]
+
+    case Dsxir.Settings.context([lm: {lm_module, lm_config}], fn ->
+           Dsxir.LM.generate_text(messages, [])
+         end) do
       {:ok, text, _usage} -> {:ok, parse(text, n)}
       {:error, exception} -> {:error, exception}
     end

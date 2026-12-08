@@ -34,9 +34,11 @@ defmodule Dsxir.Optimizer.COPRO.Proposer.GivenAttempts do
     prompt = render_prompt(decl, attempts, n)
     fallback = best_instruction(attempts)
 
-    case lm_module.generate_text(lm_config, [%{role: "user", content: prompt}],
-           temperature: temperature
-         ) do
+    messages = [%{role: "user", content: prompt}]
+
+    case Dsxir.Settings.context([lm: {lm_module, lm_config}], fn ->
+           Dsxir.LM.generate_text(messages, temperature: temperature)
+         end) do
       {:ok, text, _usage} ->
         {:ok, Proposer.pad(Proposer.parse(text), n, fallback)}
 
