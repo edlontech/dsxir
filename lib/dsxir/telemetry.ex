@@ -35,6 +35,7 @@ defmodule Dsxir.Telemetry do
       [:dsxir, :evaluate, :stop]
 
       [:dsxir, :lm, :embed, :stop]
+      [:dsxir, :lm, :cache]
 
       [:dsxir, :runtime_program, :skipped]
 
@@ -70,6 +71,16 @@ defmodule Dsxir.Telemetry do
     * **Metadata:** `%{model, cost: %Dsxir.Cost{}, _cost_scope: [...]}` merged over
       the resolved `Dsxir.Settings` `:metadata` frame. Emitted by the
       `Dsxir.LM.embed/2` dispatcher on a successful embed only (never on error).
+
+  ## LM cache events
+
+  `[:dsxir, :lm, :cache]`
+
+    * **Measurements:** `%{system_time: integer()}`.
+    * **Metadata:** `%{kind: :text | :object | :embed, outcome: :hit | :miss,
+      model}` merged over the resolved `Dsxir.Settings` `:metadata` frame.
+      Emitted once per `Dsxir.LM` dispatcher call by `Dsxir.LM.Cache`, only when
+      the cache is enabled and the call is not bypassed with `cache: false`.
 
   ## Optimizer events
 
@@ -171,6 +182,7 @@ defmodule Dsxir.Telemetry do
   @evaluate_stop [:dsxir, :evaluate, :stop]
 
   @lm_embed_stop [:dsxir, :lm, :embed, :stop]
+  @lm_cache [:dsxir, :lm, :cache]
 
   @type event :: [atom(), ...]
 
@@ -257,6 +269,10 @@ defmodule Dsxir.Telemetry do
   @doc "Event name for `[:dsxir, :lm, :embed, :stop]` (one per successful `Dsxir.LM.embed/2` dispatch)."
   @spec lm_embed_stop() :: event()
   def lm_embed_stop, do: @lm_embed_stop
+
+  @doc "Event name for `[:dsxir, :lm, :cache]` (one per enabled, non-bypassed `Dsxir.LM` dispatch)."
+  @spec lm_cache() :: event()
+  def lm_cache, do: @lm_cache
 
   @doc "Thin wrapper over `:telemetry.execute/3`."
   @spec emit(event(), map(), map()) :: :ok
