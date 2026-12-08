@@ -7,7 +7,10 @@ defmodule Dsxir.Optimizer.SIMBA.Evaluator do
   caller's `Dsxir.Settings` snapshot. Inside the worker the forward is wrapped
   in `Dsxir.with_trace/1` (the trace slot is process-local, so each worker
   captures only its own execution), optionally under a scoped diverse `lm` for
-  sampling. The metric scores the prediction and `ScoreWithFeedback` is drained
+  sampling: `temperature` plus a deterministic `_dsxir_nonce` of
+  `{:simba, pair_index}` (0-based position in the input), so samples stay
+  distinct within a batch and repeat across runs for `Dsxir.LM.Cache`. The
+  metric scores the prediction and `ScoreWithFeedback` is drained
   into `metadata`.
 
   Results are order-aligned with the input pairs (`ordered: true`). SIMBA treats
@@ -46,8 +49,8 @@ defmodule Dsxir.Optimizer.SIMBA.Evaluator do
 
     Dsxir.TaskSupervisor
     |> Task.Supervisor.async_stream_nolink(
-      pairs,
-      fn {program, example} -> run_one(program, example, metric, snapshot, opts) end,
+      Enum.with_index(pairs),
+      fn {{program, example}, idx} -> run_one(program, example, idx, metric, snapshot, opts) end,
       max_concurrency: opts[:num_threads] || 4,
       timeout: @timeout,
       on_timeout: :kill_task,
@@ -57,12 +60,12 @@ defmodule Dsxir.Optimizer.SIMBA.Evaluator do
     |> Enum.map(&record_from_stream/1)
   end
 
-  defp run_one(program, example, metric, snapshot, opts) do
+  defp run_one(program, example, idx, metric, snapshot, opts) do
     Settings.run(snapshot, fn ->
       try do
         {_prog, prediction, trace} =
           Dsxir.with_trace(fn ->
-            Settings.context(lm_frame(opts), fn ->
+            Settings.context(lm_frame(opts, idx), fn ->
               Dsxir.Program.forward(program, Dsxir.Example.inputs(example))
             end)
           end)
@@ -97,17 +100,16 @@ defmodule Dsxir.Optimizer.SIMBA.Evaluator do
     end)
   end
 
-  defp lm_frame(opts) do
-    if opts[:sampling] == true, do: [lm: diverse_lm(opts)], else: []
+  defp lm_frame(opts, idx) do
+    if opts[:sampling] == true, do: [lm: diverse_lm(opts, idx)], else: []
   end
 
-  defp diverse_lm(opts) do
+  defp diverse_lm(opts, idx) do
     case Settings.resolve(:lm) do
       {impl, config} when is_atom(impl) and is_list(config) ->
         extra = [
           temperature: opts[:temperature] || 1.0,
-          cache: false,
-          _dsxir_nonce: :erlang.unique_integer([:monotonic])
+          _dsxir_nonce: {:simba, idx}
         ]
 
         {impl, Keyword.merge(config, extra)}

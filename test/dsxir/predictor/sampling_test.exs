@@ -139,4 +139,35 @@ defmodule Dsxir.Predictor.SamplingTest do
       assert length(Enum.uniq(nonces)) == 2
     end)
   end
+
+  defp attempt_configs(lm_config) do
+    Dsxir.Settings.context([lm: {Dsxir.LM.Sycophant, lm_config}], fn ->
+      {:ok, seen} = Agent.start_link(fn -> [] end)
+
+      stub(Program, :forward, fn p, _i, _o ->
+        {_impl, cfg} = Dsxir.Settings.resolve(:lm)
+        Agent.update(seen, &(&1 ++ [cfg]))
+        {p, pred(0.5)}
+      end)
+
+      Sampling.run(prog(), %{}, reward(), n: 3, event_name: :best_of_n, temperature: 1.0)
+      Agent.get(seen, & &1)
+    end)
+  end
+
+  test "attempt nonces are deterministic and send no cache: false" do
+    configs = attempt_configs(model: "m")
+
+    assert Enum.map(configs, & &1[:_dsxir_nonce]) ==
+             [{:sampling, 0, nil}, {:sampling, 1, nil}, {:sampling, 2, nil}]
+
+    refute Enum.any?(configs, &Keyword.has_key?(&1, :cache))
+  end
+
+  test "an outer nonce is nested so outer samples stay distinct" do
+    configs = attempt_configs(model: "m", _dsxir_nonce: :outer)
+
+    assert Enum.map(configs, & &1[:_dsxir_nonce]) ==
+             [{:sampling, 0, :outer}, {:sampling, 1, :outer}, {:sampling, 2, :outer}]
+  end
 end

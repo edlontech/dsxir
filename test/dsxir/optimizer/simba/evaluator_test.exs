@@ -80,12 +80,36 @@ defmodule Dsxir.Optimizer.SIMBA.EvaluatorTest do
     nonces =
       for _ <- 1..2 do
         assert_receive {:lm_config, config}
-        assert config[:cache] == false
         assert config[:temperature] == 1.0
         config[:_dsxir_nonce]
       end
 
     assert Enum.all?(nonces, &(&1 != nil))
     assert Enum.uniq(nonces) == nonces
+  end
+
+  test "sampling: true tags each pair with {:simba, pair_index}" do
+    test_pid = self()
+
+    Mimic.stub(Dsxir.LM.Sycophant, :generate_text, fn config, [_ | _] = messages, _opts ->
+      send(test_pid, {:lm_config, List.last(messages).content, config})
+      {:ok, "[[ ## a ## ]]\nok", Dsxir.LM.empty_usage()}
+    end)
+
+    metric = fn _ex, _pred, _trace -> 1.0 end
+
+    Dsxir.context([lm: {Dsxir.LM.Sycophant, [model: "stub"]}], fn ->
+      Evaluator.run(pairs(["first-q", "second-q"]), metric, sampling: true, num_threads: 2)
+    end)
+
+    configs =
+      for _ <- 1..2 do
+        assert_receive {:lm_config, content, config}
+        refute Keyword.has_key?(config, :cache)
+        assert config[:temperature] == 1.0
+        {if(content =~ "first-q", do: 0, else: 1), config[:_dsxir_nonce]}
+      end
+
+    assert Enum.sort(configs) == [{0, {:simba, 0}}, {1, {:simba, 1}}]
   end
 end

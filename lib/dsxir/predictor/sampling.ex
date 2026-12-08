@@ -2,9 +2,11 @@ defmodule Dsxir.Predictor.Sampling do
   @moduledoc """
   Shared sample-score-select core for `Dsxir.Predictor.BestOfN` and
   `Dsxir.Predictor.Refine`. Runs a program's `forward/2` up to `n` times
-  sequentially, each attempt under an `:lm` config carrying diversity
-  (`temperature`, `cache: false`, a fresh `_dsxir_nonce`) the same way
-  `Dsxir.Optimizer.BootstrapFewShot` does. Scores each attempt with
+  sequentially, each attempt under an `:lm` config carrying `temperature` and a
+  deterministic `_dsxir_nonce` of `{:sampling, attempt_idx, outer_nonce}`, where
+  `outer_nonce` is any nonce already on the config (or `nil`). Attempts stay
+  distinct within a run and repeat across runs, so `Dsxir.LM.Cache` can replay
+  them. Scores each attempt with
   `reward_fn`, keeps the strictly-best, stops early on `threshold`, and
   tolerates up to `fail_count` raising attempts before re-raising the last
   error wrapped as `Dsxir.Errors.Framework.PredictorError`.
@@ -124,8 +126,7 @@ defmodule Dsxir.Predictor.Sampling do
     diverse =
       Keyword.merge(config,
         temperature: temperature,
-        cache: false,
-        _dsxir_nonce: {:sampling, attempt_idx, :erlang.unique_integer([:monotonic])}
+        _dsxir_nonce: {:sampling, attempt_idx, Keyword.get(config, :_dsxir_nonce)}
       )
 
     [lm: {impl, diverse}]
