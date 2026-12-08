@@ -192,9 +192,30 @@ defmodule Dsxir.LM.ReqLLMTest do
          }}
       end)
 
-      assert {:ok, %{"answer" => "42"},
+      assert {:ok, %{answer: "42"},
               %Dsxir.Cost{input_tokens: 7, output_tokens: 11, total_cost: 0.0002, calls: 1}} =
                Impl.generate_object([model: "m", lm: {Impl, []}], [], schema, hints: %{})
+    end
+
+    test "nested object keys become existing atoms; unknown keys stay strings" do
+      schema = Zoi.object(%{answer: Zoi.object(%{city: Zoi.string()})})
+
+      expect(ReqLLM, :generate_object, fn _, _, _, _ ->
+        {:ok,
+         %{
+           response(nil)
+           | object: %{
+               "answer" => %{"city" => "Paris", "zz_not_an_atom_9f3" => 1},
+               "items" => [%{"city" => "Lyon"}]
+             }
+         }}
+      end)
+
+      assert {:ok,
+              %{
+                answer: %{:city => "Paris", "zz_not_an_atom_9f3" => 1},
+                items: [%{city: "Lyon"}]
+              }, _} = Impl.generate_object([model: "m"], [], schema, [])
     end
 
     test "a nil object maps to RequestFailed{parent_error: :empty_object}" do

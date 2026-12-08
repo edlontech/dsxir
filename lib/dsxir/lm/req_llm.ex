@@ -131,7 +131,7 @@ if Code.ensure_loaded?(ReqLLM) do
 
       case ReqLLM.generate_object(model, messages, schema, req_opts) do
         {:ok, %ReqLLM.Response{object: object, usage: usage}} when is_map(object) ->
-          {:ok, object, extract_usage(usage)}
+          {:ok, atomize_keys(object), extract_usage(usage)}
 
         {:ok, %ReqLLM.Response{}} ->
           {:error,
@@ -265,6 +265,22 @@ if Code.ensure_loaded?(ReqLLM) do
          do: %StreamChunk{type: :failed, data: translate(error, model)}
 
     defp to_chunk(_chunk, _model), do: nil
+
+    # ReqLLM returns JSON-decoded (string-keyed) objects; adapters validate against
+    # atom-keyed Zoi schemas, whose field atoms already exist. Unknown keys stay strings.
+    defp atomize_keys(map) when is_map(map),
+      do: Map.new(map, fn {k, v} -> {to_existing_atom(k), atomize_keys(v)} end)
+
+    defp atomize_keys(list) when is_list(list), do: Enum.map(list, &atomize_keys/1)
+    defp atomize_keys(other), do: other
+
+    defp to_existing_atom(key) when is_binary(key) do
+      String.to_existing_atom(key)
+    rescue
+      ArgumentError -> key
+    end
+
+    defp to_existing_atom(key), do: key
 
     defp extract_usage(nil), do: Dsxir.LM.empty_usage()
 
