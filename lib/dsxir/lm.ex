@@ -71,26 +71,11 @@ defmodule Dsxir.LM do
   """
   @spec generate_text(messages(), opts()) :: {:ok, String.t(), usage()} | {:error, term()}
   def generate_text(messages, opts \\ []) when is_list(messages) and is_list(opts) do
-    case Dsxir.Settings.resolve(:lm) do
-      {impl, config} when is_atom(impl) and is_list(config) ->
-        Dsxir.LM.Cache.fetch(:text, impl, config, [messages], opts, fn ->
-          impl.generate_text(config, messages, opts)
-        end)
+    {impl, config} = resolve_lm!()
 
-      nil ->
-        raise %Dsxir.Errors.Invalid.Configuration{
-          key: :lm,
-          value: nil,
-          reason: :no_lm_configured
-        }
-
-      other ->
-        raise %Dsxir.Errors.Invalid.Configuration{
-          key: :lm,
-          value: other,
-          reason: :expected_impl_config_tuple
-        }
-    end
+    Dsxir.LM.Cache.fetch(:text, impl, config, [messages], opts, fn ->
+      impl.generate_text(config, messages, opts)
+    end)
   end
 
   @doc """
@@ -106,19 +91,40 @@ defmodule Dsxir.LM do
           {:ok, map(), usage()} | {:error, term()}
   def generate_object(messages, schema, opts \\ [])
       when is_list(messages) and is_list(opts) do
+    {impl, config} = resolve_lm!()
+    ensure_callback!(impl, :generate_object, 4, :generate_object_unsupported)
+
+    Dsxir.LM.Cache.fetch(:object, impl, config, [messages, schema], opts, fn ->
+      impl.generate_object(config, messages, schema, opts)
+    end)
+  end
+
+  @doc """
+  Dispatch an `embed` call to the impl module currently active in
+  `Dsxir.Settings`. Per-call `opts` are merged on top of the config. Raises
+  `Dsxir.Errors.Invalid.Configuration` when `:lm` is unset, malformed, or the
+  configured impl does not implement the optional `embed/3` callback. Emits
+  `[:dsxir, :lm, :embed, :stop]` on a successful result.
+  """
+  @spec embed([String.t()], opts()) :: {:ok, [[float()]], usage()} | {:error, term()}
+  def embed(inputs, opts \\ []) when is_list(inputs) and is_list(opts) do
+    {impl, config} = resolve_lm!()
+    ensure_callback!(impl, :embed, 3, :embed_unsupported)
+    start_time = System.monotonic_time()
+
+    result =
+      Dsxir.LM.Cache.fetch(:embed, impl, config, [inputs], opts, fn ->
+        impl.embed(config, inputs, opts)
+      end)
+
+    maybe_emit_embed_stop(result, config, opts, start_time)
+    result
+  end
+
+  defp resolve_lm! do
     case Dsxir.Settings.resolve(:lm) do
       {impl, config} when is_atom(impl) and is_list(config) ->
-        if Code.ensure_loaded?(impl) and function_exported?(impl, :generate_object, 4) do
-          Dsxir.LM.Cache.fetch(:object, impl, config, [messages, schema], opts, fn ->
-            impl.generate_object(config, messages, schema, opts)
-          end)
-        else
-          raise %Dsxir.Errors.Invalid.Configuration{
-            key: :lm,
-            value: impl,
-            reason: :generate_object_unsupported
-          }
-        end
+        {impl, config}
 
       nil ->
         raise %Dsxir.Errors.Invalid.Configuration{
@@ -136,48 +142,11 @@ defmodule Dsxir.LM do
     end
   end
 
-  @doc """
-  Dispatch an `embed` call to the impl module currently active in
-  `Dsxir.Settings`. Per-call `opts` are merged on top of the config. Raises
-  `Dsxir.Errors.Invalid.Configuration` when `:lm` is unset, malformed, or the
-  configured impl does not implement the optional `embed/3` callback. Emits
-  `[:dsxir, :lm, :embed, :stop]` on a successful result.
-  """
-  @spec embed([String.t()], opts()) :: {:ok, [[float()]], usage()} | {:error, term()}
-  def embed(inputs, opts \\ []) when is_list(inputs) and is_list(opts) do
-    case Dsxir.Settings.resolve(:lm) do
-      {impl, config} when is_atom(impl) and is_list(config) ->
-        if Code.ensure_loaded?(impl) and function_exported?(impl, :embed, 3) do
-          start_time = System.monotonic_time()
-
-          result =
-            Dsxir.LM.Cache.fetch(:embed, impl, config, [inputs], opts, fn ->
-              impl.embed(config, inputs, opts)
-            end)
-
-          maybe_emit_embed_stop(result, config, opts, start_time)
-          result
-        else
-          raise %Dsxir.Errors.Invalid.Configuration{
-            key: :lm,
-            value: impl,
-            reason: :embed_unsupported
-          }
-        end
-
-      nil ->
-        raise %Dsxir.Errors.Invalid.Configuration{
-          key: :lm,
-          value: nil,
-          reason: :no_lm_configured
-        }
-
-      other ->
-        raise %Dsxir.Errors.Invalid.Configuration{
-          key: :lm,
-          value: other,
-          reason: :expected_impl_config_tuple
-        }
+  defp ensure_callback!(impl, fun, arity, reason) do
+    if Code.ensure_loaded?(impl) and function_exported?(impl, fun, arity) do
+      :ok
+    else
+      raise %Dsxir.Errors.Invalid.Configuration{key: :lm, value: impl, reason: reason}
     end
   end
 

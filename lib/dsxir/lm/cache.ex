@@ -62,23 +62,24 @@ defmodule Dsxir.LM.Cache do
   def fetch(kind, impl, config, parts, opts, fun) do
     if enabled?(config, opts) do
       path = path(key(kind, impl, config, parts, opts))
-
-      case read(path) do
-        {:ok, payload} ->
-          emit(kind, :hit, config, opts)
-          if kind == :text, do: replay_stream(Keyword.get(opts, :stream), payload)
-          {:ok, payload, Dsxir.Cost.zero()}
-
-        :miss ->
-          emit(kind, :miss, config, opts)
-
-          with {:ok, payload, _usage} = ok <- fun.() do
-            write(path, payload)
-            ok
-          end
-      end
+      serve(read(path), path, kind, config, opts, fun)
     else
       fun.()
+    end
+  end
+
+  defp serve({:ok, payload}, _path, kind, config, opts, _fun) do
+    emit(kind, :hit, config, opts)
+    if kind == :text, do: replay_stream(Keyword.get(opts, :stream), payload)
+    {:ok, payload, Dsxir.Cost.zero()}
+  end
+
+  defp serve(:miss, path, kind, config, opts, fun) do
+    emit(kind, :miss, config, opts)
+
+    with {:ok, payload, _usage} = ok <- fun.() do
+      write(path, payload)
+      ok
     end
   end
 
