@@ -86,7 +86,8 @@ defmodule Dsxir.Optimizer.BootstrapFewShotTest do
 
     Mimic.stub(Dsxir.LM.Sycophant, :generate_text, fn config, _messages, opts ->
       send(parent, {:lm_call, config, opts})
-      {:ok, "[[ ## a ## ]]\ngood-x", Dsxir.LM.empty_usage()}
+      answer = if config[:_dsxir_nonce], do: "good-x", else: "bad-x"
+      {:ok, "[[ ## a ## ]]\n#{answer}", Dsxir.LM.empty_usage()}
     end)
 
     Dsxir.context([lm: {Dsxir.LM.Sycophant, [model: "stub"]}], fn ->
@@ -97,16 +98,42 @@ defmodule Dsxir.Optimizer.BootstrapFewShotTest do
           &threshold_metric/3,
           max_labeled_demos: 0,
           max_bootstrapped_demos: 1,
-          max_rounds: 1,
+          max_rounds: 2,
           diversity_temperature: 1.0,
           deterministic: true
         )
     end)
 
+    assert_received {:lm_call, _round_1_config, _opts}
     assert_received {:lm_call, config, _opts}
     assert config[:temperature] == 1.0
-    assert config[:cache] == false
-    assert match?({_, _, _}, config[:_dsxir_nonce])
+    assert config[:_dsxir_nonce] == {:bootstrap, 2}
+    refute Keyword.has_key?(config, :cache)
+  end
+
+  test "round 1 runs on the LM config exactly as configured" do
+    parent = self()
+
+    Mimic.stub(Dsxir.LM.Sycophant, :generate_text, fn config, _messages, _opts ->
+      send(parent, {:lm_call, config})
+      {:ok, "[[ ## a ## ]]\ngood-x", Dsxir.LM.empty_usage()}
+    end)
+
+    Dsxir.context([lm: {Dsxir.LM.Sycophant, [model: "stub"]}], fn ->
+      {:ok, _compiled, _stats} =
+        BootstrapFewShot.compile(
+          Program.new(QA.Prog),
+          QA.trainset_10() |> Enum.take(2),
+          &threshold_metric/3,
+          max_labeled_demos: 0,
+          max_bootstrapped_demos: 2,
+          deterministic: true
+        )
+    end)
+
+    assert_received {:lm_call, [model: "stub"]}
+    assert_received {:lm_call, [model: "stub"]}
+    refute_received {:lm_call, _}
   end
 
   defmodule HeadSig do

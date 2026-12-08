@@ -14,9 +14,12 @@ defmodule Dsxir.Optimizer.BootstrapFewShot do
 
     2. **Bootstrap.** For each round in `1..max_rounds`, the trainset is
        walked example-by-example. For each example, the program is run inside
-       a `Dsxir.with_trace/1` frame with per-call opts seeded for diversity
-       (`temperature: cfg.diversity_temperature`, `cache: false`, plus a
-       per-round per-example nonce). When the metric coerces to
+       a `Dsxir.with_trace/1` frame. Round 1 runs on the LM exactly as
+       configured. Rounds 2 and later add `temperature:
+       cfg.diversity_temperature` and a deterministic
+       `_dsxir_nonce: {:bootstrap, round}`, so rounds sample differently from
+       each other while their requests stay identical across runs. With
+       `Dsxir.LM.Cache` enabled, a rerun replays the same answers. When the metric coerces to
        `>= :threshold`, each trace entry is pushed into the matching
        predictor's `demos_pool` as
        `%Dsxir.Demo{kind: :bootstrapped, source: %{round: R, example_index: I}}`
@@ -42,8 +45,8 @@ defmodule Dsxir.Optimizer.BootstrapFewShot do
     * `:deterministic` (default `false`) — when `true`, phase 1 selection is
       hash-stable and phase-2 trainset order is hash-stable. Phase-2 LM
       outputs are still nondeterministic via temperature.
-    * `:diversity_temperature` (default `1.0`) — temperature forwarded as
-      per-call opt during phase 2.
+    * `:diversity_temperature` (default `1.0`) — temperature used for phase 2
+      rounds 2 and later. With the default `max_rounds: 1` it has no effect.
     * `:degraded_demos` (default `:exclude`) — controls whether trace entries
       flagged `degraded: true` are eligible for the bootstrapped pool. `:exclude`
       drops them silently; `:include` keeps them. An entry is degraded when its
@@ -253,7 +256,7 @@ defmodule Dsxir.Optimizer.BootstrapFewShot do
 
   defp run_round_example(ctx, pool, errs, reached) do
     %{student: student, example: example, idx: idx, round: round, metric: metric, cfg: cfg} = ctx
-    diverse_lm = inject_diversity(Settings.resolve(:lm), round, idx, cfg)
+    diverse_lm = inject_diversity(Settings.resolve(:lm), round, cfg)
 
     try do
       {_prog, prediction, trace} =
@@ -308,16 +311,13 @@ defmodule Dsxir.Optimizer.BootstrapFewShot do
     |> Enum.reduce(reached, fn name, acc -> Map.update(acc, name, 1, &(&1 + 1)) end)
   end
 
-  defp inject_diversity(nil, _round, _idx, _cfg), do: nil
+  # Round 1 runs on the plain LM. Later rounds get a per-round nonce (no example
+  # index: messages already differ per example, and a reordered trainset still hits).
+  defp inject_diversity(lm, 1, _cfg), do: lm
+  defp inject_diversity(nil, _round, _cfg), do: nil
 
-  defp inject_diversity({impl, config}, round, idx, cfg)
-       when is_atom(impl) and is_list(config) do
-    extra = [
-      temperature: cfg.diversity_temperature,
-      cache: false,
-      _dsxir_nonce: {round, idx, :erlang.unique_integer([:monotonic])}
-    ]
-
+  defp inject_diversity({impl, config}, round, cfg) when is_atom(impl) and is_list(config) do
+    extra = [temperature: cfg.diversity_temperature, _dsxir_nonce: {:bootstrap, round}]
     {impl, Keyword.merge(config, extra)}
   end
 
@@ -695,7 +695,7 @@ defmodule Dsxir.Optimizer.BootstrapFewShot do
   end
 
   defp run_example(student, example, idx, round, metric, cfg, pool) do
-    diverse_lm = inject_diversity(Settings.resolve(:lm), round, idx, cfg)
+    diverse_lm = inject_diversity(Settings.resolve(:lm), round, cfg)
 
     {_prog, prediction, trace} =
       Dsxir.with_trace(fn ->

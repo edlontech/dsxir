@@ -301,7 +301,8 @@ defmodule Dsxir.Optimizer.GEPA do
   defp bootstrap_bundle(student, _trainset, nil, _seed), do: student
 
   defp bootstrap_bundle(student, trainset, metric, seed) do
-    with_seeded_rand(seed, fn -> do_bootstrap(student, trainset, metric) end)
+    # A seeded shuffle gives each bundle different demos: round 1 runs on the plain LM.
+    with_seeded_rand(seed, fn -> do_bootstrap(student, Enum.shuffle(trainset), metric) end)
   end
 
   defp do_bootstrap(student, trainset, metric) do

@@ -318,7 +318,8 @@ defmodule Dsxir.Optimizer.MIPROv2 do
   defp bootstrap_bundle(student, trainset, metric, seed) do
     :rand.seed(:exsplus, {seed, seed + 1, seed + 2})
 
-    case BootstrapFewShot.compile(student, trainset, metric,
+    # A seeded shuffle gives each bundle different demos: round 1 runs on the plain LM.
+    case BootstrapFewShot.compile(student, Enum.shuffle(trainset), metric,
            max_labeled_demos: 0,
            max_bootstrapped_demos: 4,
            max_rounds: 1,
