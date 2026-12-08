@@ -18,7 +18,8 @@ defmodule Dsxir.Optimizer.GEPA.Operators do
           demo_table: %{atom() => %{map() => [Dsxir.Demo.t()]}},
           decls: [Dsxir.Program.PredictorDecl.t()],
           rng: term(),
-          config: map()
+          config: map(),
+          trial_idx: non_neg_integer()
         }
 
   @type parents :: Individual.t() | {Individual.t(), Individual.t()}

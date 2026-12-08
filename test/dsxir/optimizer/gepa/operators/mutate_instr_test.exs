@@ -69,4 +69,16 @@ defmodule Dsxir.Optimizer.GEPA.Operators.MutateInstrTest do
     {:ok, delta, _} = MutateInstr.apply(parent(), ctx())
     assert delta.demo_bundle_refs == parent().delta.demo_bundle_refs
   end
+
+  test "operators tolerate a ctx without :trial_idx" do
+    parent = self()
+
+    Mimic.stub(Dsxir.LM.Sycophant, :generate_text, fn _, _, opts ->
+      send(parent, {:nonce, opts[:_dsxir_nonce]})
+      {:ok, "x", %{}}
+    end)
+
+    assert {:ok, _delta, 1} = MutateInstr.apply(parent(), ctx())
+    assert_received {:nonce, {:gepa, nil}}
+  end
 end

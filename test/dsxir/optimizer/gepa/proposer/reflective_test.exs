@@ -68,4 +68,48 @@ defmodule Dsxir.Optimizer.GEPA.Proposer.ReflectiveTest do
                {Dsxir.LM.Sycophant, []}
              )
   end
+
+  test "rewrite/5 and merge/6 forward the trial nonce to the impl" do
+    parent = self()
+
+    Mimic.stub(Dsxir.LM.Sycophant, :generate_text, fn _cfg, _msgs, opts ->
+      send(parent, {:nonce, opts[:_dsxir_nonce]})
+      {:ok, "x", Dsxir.LM.empty_usage()}
+    end)
+
+    lm = {Dsxir.LM.Sycophant, []}
+    Reflective.rewrite("do X", [], FakeSig, lm, _dsxir_nonce: {:gepa, 3})
+    Reflective.merge("a", "b", [], FakeSig, lm, _dsxir_nonce: {:gepa, 3})
+
+    assert_received {:nonce, {:gepa, 3}}
+    assert_received {:nonce, {:gepa, 3}}
+  end
+
+  @tag :tmp_dir
+  test "repeat rewrite and merge calls are served from the LM cache", %{tmp_dir: dir} do
+    Mimic.stub(Application, :get_env, fn
+      :dsxir, Dsxir.LM.Cache, _default -> [enabled: true, dir: dir]
+      app, key, default -> Mimic.call_original(Application, :get_env, [app, key, default])
+    end)
+
+    counter = :counters.new(1, [:atomics])
+
+    Mimic.stub(Dsxir.LM.Sycophant, :generate_text, fn _cfg, _msgs, _opts ->
+      :counters.add(counter, 1, 1)
+      {:ok, "new instruction", Dsxir.LM.empty_usage()}
+    end)
+
+    lm = {Dsxir.LM.Sycophant, [model: "stub"]}
+    rewrite = &Reflective.rewrite("do X", [], FakeSig, lm, _dsxir_nonce: {:gepa, &1})
+    merge = &Reflective.merge("a", "b", [], FakeSig, lm, _dsxir_nonce: {:gepa, &1})
+
+    for {call, base} <- [{rewrite, 0}, {merge, 2}] do
+      assert {:ok, "new instruction"} = call.(1)
+      assert :counters.get(counter, 1) == base + 1
+      assert {:ok, "new instruction"} = call.(1)
+      assert :counters.get(counter, 1) == base + 1
+      call.(2)
+      assert :counters.get(counter, 1) == base + 2
+    end
+  end
 end

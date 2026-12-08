@@ -150,4 +150,22 @@ defmodule Dsxir.Optimizer.GEPA.TrialTest do
   defp example do
     %Dsxir.Example{data: %{text: "t", summary: "s"}, input_keys: MapSet.new([:text])}
   end
+
+  test "reflective operator calls carry the {:gepa, trial_idx} nonce" do
+    test_pid = self()
+
+    Mimic.stub(Dsxir.LM.Sycophant, :generate_text, fn _, _, opts ->
+      send(test_pid, {:nonce, opts[:_dsxir_nonce]})
+      {:ok, "rewritten", Dsxir.LM.empty_usage()}
+    end)
+
+    seed = ind(0, [0.5])
+    s = sampler_with(seed, %{decls: [%{name: :a, signature: Dsxir.Test.Fixtures.AnswerQuestion}]})
+    stub_operators_to(Dsxir.Optimizer.GEPA.Operators.MutateInstr, seed)
+    Mimic.copy(Evaluator)
+    Mimic.stub(Evaluator, :run_or_nils, fn _, _, _ -> {[0.5], [nil]} end)
+
+    Trial.run(%{sampler: s, trial_idx: 7, metric: nil})
+    assert_received {:nonce, {:gepa, 7}}
+  end
 end

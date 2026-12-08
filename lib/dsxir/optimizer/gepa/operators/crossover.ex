@@ -37,7 +37,11 @@ defmodule Dsxir.Optimizer.GEPA.Operators.Crossover do
     instr_a = Map.fetch!(a.delta.instructions, name)
     instr_b = Map.fetch!(b.delta.instructions, name)
 
-    case Reflective.merge(instr_a, instr_b, rollouts_a, signature, ctx.reflective_lm) do
+    nonce = {:gepa, Map.get(ctx, :trial_idx)}
+
+    case Reflective.merge(instr_a, instr_b, rollouts_a, signature, ctx.reflective_lm,
+           _dsxir_nonce: nonce
+         ) do
       {:ok, merged} ->
         delta = %Delta{
           instructions: Map.put(a.delta.instructions, name, merged),

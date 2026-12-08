@@ -9,6 +9,10 @@ defmodule Dsxir.Optimizer.GEPA.Proposer.Reflective do
       sample of feedback rollouts from each, the LM produces a hybrid.
 
   Both return `{:ok, instruction :: String.t()} | {:error, Exception.t()}`.
+  Calls go through `Dsxir.LM.generate_text/2` (so `Dsxir.LM.Cache` applies) with
+  the given `lm`; the optional trailing `opts` are passed as LM call opts. GEPA
+  passes `_dsxir_nonce: {:gepa, trial_idx}`, so two trials that build the same
+  prompt still get separate samples.
   Parsing strips numbering, leading "Instruction:" labels, and surrounding
   quotes — same defensiveness as `MIPROv2.Proposer.Grounded`.
   """
@@ -27,16 +31,14 @@ defmodule Dsxir.Optimizer.GEPA.Proposer.Reflective do
           current_instruction :: String.t(),
           rollouts :: [rollout()],
           signature :: module(),
-          lm :: {module(), keyword()}
+          lm :: {module(), keyword()},
+          opts :: keyword()
         ) :: {:ok, String.t()} | {:error, Exception.t()}
-  def rewrite(current, rollouts, signature, {lm_mod, lm_cfg})
+  def rewrite(current, rollouts, signature, {lm_mod, _lm_cfg} = lm, opts \\ [])
       when is_binary(current) and is_list(rollouts) and is_atom(signature) and is_atom(lm_mod) do
-    prompt = render_rewrite_prompt(current, rollouts, signature)
-
-    case lm_mod.generate_text(lm_cfg, [%{role: "user", content: prompt}], []) do
-      {:ok, text, _usage} -> {:ok, parse(text)}
-      {:error, exception} -> {:error, exception}
-    end
+    current
+    |> render_rewrite_prompt(rollouts, signature)
+    |> call_lm(lm, opts)
   end
 
   @doc """
@@ -48,14 +50,21 @@ defmodule Dsxir.Optimizer.GEPA.Proposer.Reflective do
           parent_b_instruction :: String.t(),
           rollouts_a :: [rollout()],
           signature :: module(),
-          lm :: {module(), keyword()}
+          lm :: {module(), keyword()},
+          opts :: keyword()
         ) :: {:ok, String.t()} | {:error, Exception.t()}
-  def merge(instr_a, instr_b, rollouts_a, signature, {lm_mod, lm_cfg})
+  def merge(instr_a, instr_b, rollouts_a, signature, {lm_mod, _lm_cfg} = lm, opts \\ [])
       when is_binary(instr_a) and is_binary(instr_b) and is_list(rollouts_a) and
              is_atom(signature) and is_atom(lm_mod) do
-    prompt = render_merge_prompt(instr_a, instr_b, rollouts_a, signature)
+    instr_a
+    |> render_merge_prompt(instr_b, rollouts_a, signature)
+    |> call_lm(lm, opts)
+  end
 
-    case lm_mod.generate_text(lm_cfg, [%{role: "user", content: prompt}], []) do
+  defp call_lm(prompt, lm, opts) do
+    messages = [%{role: "user", content: prompt}]
+
+    case Dsxir.Settings.context([lm: lm], fn -> Dsxir.LM.generate_text(messages, opts) end) do
       {:ok, text, _usage} -> {:ok, parse(text)}
       {:error, exception} -> {:error, exception}
     end

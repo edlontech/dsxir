@@ -39,7 +39,8 @@ defmodule Dsxir.Optimizer.GEPA.Operators.MutateInstr do
            current_instr,
            rollouts_for(rollouts, name),
            signature,
-           ctx.reflective_lm
+           ctx.reflective_lm,
+           _dsxir_nonce: {:gepa, Map.get(ctx, :trial_idx)}
          ) do
       {:ok, new_instr} ->
         delta = %Delta{

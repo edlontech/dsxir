@@ -41,7 +41,8 @@ defmodule Dsxir.Optimizer.GEPA.Trial do
         demo_table: s.demo_table,
         decls: s.decls,
         rng: rng1,
-        config: s.config
+        config: s.config,
+        trial_idx: idx
       }
 
       case op_mod.apply(parents, ctx) do
