@@ -20,6 +20,17 @@ defmodule Dsxir.LM do
   a binary.
 
   In tests, stub impl callbacks with `mimic` rather than building bespoke fakes.
+
+  ## Caching
+
+  Every dispatcher call goes through `Dsxir.LM.Cache`. The cache is opt-in and
+  persistent: enable it with `config :dsxir, Dsxir.LM.Cache, enabled: true`
+  (optionally `dir: path`), and an identical request is served from disk at
+  zero cost, including after a restart. Streaming hits replay the stored text as
+  one `:text_delta`. `cache: false` per call, in the `:lm` config tuple, or in a
+  `Dsxir.context/2` frame bypasses it. Credentials only contribute to the hashed
+  key; responses are stored, requests are not. `Dsxir.LM.Cache.clear/0` removes
+  all entries. See the LM cache guide for details.
   """
 
   @type config :: keyword()
@@ -62,7 +73,9 @@ defmodule Dsxir.LM do
   def generate_text(messages, opts \\ []) when is_list(messages) and is_list(opts) do
     case Dsxir.Settings.resolve(:lm) do
       {impl, config} when is_atom(impl) and is_list(config) ->
-        impl.generate_text(config, messages, opts)
+        Dsxir.LM.Cache.fetch(:text, impl, config, [messages], opts, fn ->
+          impl.generate_text(config, messages, opts)
+        end)
 
       nil ->
         raise %Dsxir.Errors.Invalid.Configuration{
@@ -96,7 +109,9 @@ defmodule Dsxir.LM do
     case Dsxir.Settings.resolve(:lm) do
       {impl, config} when is_atom(impl) and is_list(config) ->
         if Code.ensure_loaded?(impl) and function_exported?(impl, :generate_object, 4) do
-          impl.generate_object(config, messages, schema, opts)
+          Dsxir.LM.Cache.fetch(:object, impl, config, [messages, schema], opts, fn ->
+            impl.generate_object(config, messages, schema, opts)
+          end)
         else
           raise %Dsxir.Errors.Invalid.Configuration{
             key: :lm,
@@ -134,7 +149,12 @@ defmodule Dsxir.LM do
       {impl, config} when is_atom(impl) and is_list(config) ->
         if Code.ensure_loaded?(impl) and function_exported?(impl, :embed, 3) do
           start_time = System.monotonic_time()
-          result = impl.embed(config, inputs, opts)
+
+          result =
+            Dsxir.LM.Cache.fetch(:embed, impl, config, [inputs], opts, fn ->
+              impl.embed(config, inputs, opts)
+            end)
+
           maybe_emit_embed_stop(result, config, opts, start_time)
           result
         else
