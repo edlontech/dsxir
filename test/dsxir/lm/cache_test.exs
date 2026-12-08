@@ -75,6 +75,11 @@ defmodule Dsxir.LM.CacheTest do
                key.(:object, @config, [@messages, :schema_b], [])
     end
 
+    test "config and per-call opts are keyed separately" do
+      refute Cache.key(:text, M, [model: "a"], [@messages], model: "c") ==
+               Cache.key(:text, M, [model: "b"], [@messages], model: "c")
+    end
+
     test "duplicate keys keep their precedence" do
       refute Cache.key(:text, M, [model: "a", model: "b"], [@messages], []) ==
                Cache.key(:text, M, [model: "b", model: "a"], [@messages], [])
@@ -154,6 +159,18 @@ defmodule Dsxir.LM.CacheTest do
       cache_env(enabled: true, dir: blocker)
 
       assert {:ok, "hello", _} = fetch(ok_fun("hello"))
+    end
+
+    @tag :capture_log
+    test "a write that fails after creating the temp file removes it", %{tmp_dir: dir} do
+      stub(File, :write, fn tmp, _bin, modes ->
+        call_original(File, :write, [tmp, "partial", modes])
+        {:error, :enospc}
+      end)
+
+      assert {:ok, "hello", _} = fetch(ok_fun("hello"))
+      assert Path.wildcard(Path.join([dir, "**", "*.tmp.*"])) == []
+      assert entries(dir) == []
     end
 
     test "credentials are not stored in clear text", %{tmp_dir: dir} do

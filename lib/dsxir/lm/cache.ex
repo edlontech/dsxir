@@ -94,18 +94,17 @@ defmodule Dsxir.LM.Cache do
   @doc "Hex SHA-256 cache key for a request."
   @spec key(kind(), module(), keyword(), [term()], keyword()) :: String.t()
   def key(kind, impl, config, parts, opts) do
-    normalized =
-      config
-      |> Keyword.merge(opts)
-      |> Keyword.drop(@non_key_opts)
-      # Sort by key only: the stable sort keeps duplicate keys in precedence order.
-      |> Enum.sort_by(&elem(&1, 0))
-
-    {@key_version, kind, impl, normalized, parts}
+    # Config and opts are hashed separately: impls differ in which one wins
+    # (e.g. `Dsxir.LM.ReqLLM` always uses the config `:model`).
+    {@key_version, kind, impl, normalize(config), normalize(opts), parts}
     |> :erlang.term_to_binary([:deterministic])
     |> then(&:crypto.hash(:sha256, &1))
     |> Base.encode16(case: :lower)
   end
+
+  # Sort by key only: the stable sort keeps duplicate keys in precedence order.
+  defp normalize(keyword),
+    do: keyword |> Keyword.drop(@non_key_opts) |> Enum.sort_by(&elem(&1, 0))
 
   @doc "Remove all cache entries from the configured directory."
   @spec clear() :: :ok
@@ -161,16 +160,30 @@ defmodule Dsxir.LM.Cache do
     tmp = path <> ".tmp." <> Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)
 
     result =
-      with :ok <- File.mkdir_p(Path.dirname(path)),
-           :ok <- File.write(tmp, :erlang.term_to_binary(payload), [:exclusive]),
-           {:error, _} = error <- File.rename(tmp, path) do
-        # Reached only after this writer created tmp, so it is ours to remove.
-        _ = File.rm(tmp)
-        error
+      case File.mkdir_p(Path.dirname(path)) do
+        :ok -> write_new(tmp, path, :erlang.term_to_binary(payload))
+        error -> error
       end
 
     with {:error, reason} <- result do
       Logger.debug("Dsxir.LM.Cache could not write #{path}: #{inspect(reason)}")
+    end
+  end
+
+  defp write_new(tmp, path, bin) do
+    case File.write(tmp, bin, [:exclusive]) do
+      # Another writer owns tmp: leave it alone.
+      {:error, :eexist} = error ->
+        error
+
+      written ->
+        with :ok <- written, :ok <- File.rename(tmp, path) do
+          :ok
+        else
+          error ->
+            _ = File.rm(tmp)
+            error
+        end
     end
   end
 
