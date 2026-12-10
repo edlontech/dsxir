@@ -64,8 +64,8 @@ pred[:answer]
 - [Inference-time wrappers](guides/inference_wrappers.md) — `BestOfN`
   and `Refine` reward-sampling wrappers.
 - [Optimizers](guides/optimizers.md) — `LabeledFewShot`,
-  `BootstrapFewShot`, `BootstrapFewShotWithRandomSearch`, `MIPROv2`,
-  `COPRO`, and `SIMBA`.
+  `BootstrapFewShot`, `BootstrapFewShotWithRandomSearch`, `InferRules`,
+  `MIPROv2`, `COPRO`, and `SIMBA`.
 - [Runtime Programs](guides/runtime_programs.md) — author programs as
   data instead of code.
 - [Multi-tenant](guides/multi_tenant.md) — per-request credentials,

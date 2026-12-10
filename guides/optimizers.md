@@ -49,6 +49,35 @@ ensemble. A non-zero `eval_errors` means some valset rows failed and scored
 `0.0`, so that candidate's score is too low. It supports resumable sessions
 via `Dsxir.OptimizerSession`.
 
+## InferRules
+
+`Dsxir.Optimizer.InferRules` (DSPy's `InferRules`) bootstraps demos once,
+then builds `num_candidates` programs. For each candidate it asks the LM to
+induce `num_rules` natural-language rules per predictor from the training
+examples and appends them to that predictor's instruction. Each candidate is
+scored on `:valset` (default: the second half of the trainset, with the first
+half feeding demos and rules) and the best is returned:
+
+```elixir
+{:ok, best, stats} =
+  Dsxir.compile(
+    Dsxir.Optimizer.InferRules,
+    prog,
+    trainset,
+    &MyApp.Metric.f1/3,
+    num_candidates: 5,
+    num_rules: 8
+  )
+
+stats.candidates
+#=> [%{candidate: 2, score: 80.0, rules: %{answer: "1. ..."}, program: %Dsxir.Program{}}, ...]
+```
+
+Rules come from trainset rows reduced to each predictor's fields, so
+intermediate predictors in multi-step programs (whose fields are not in the
+examples) get weak rules. It supports resumable sessions via
+`Dsxir.OptimizerSession`.
+
 ## MIPROv2
 
 `Dsxir.Optimizer.MIPROv2` jointly searches over candidate instructions

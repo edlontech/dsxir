@@ -182,6 +182,10 @@ returns `{:ok, compiled_program, stats}` — a normal `%Dsxir.Program{}`.
 - `BootstrapFewShotWithRandomSearch` — DSPy's `BootstrapRS`: scores
   `num_candidate_programs + 3` few-shot candidates on `:valset` (default:
   trainset) and returns the best; `stats.candidates` lists all, best first.
+- `InferRules` — DSPy's `InferRules`: bootstraps demos once, then builds
+  `num_candidates` programs whose instructions get LM-induced rules appended,
+  scores them on `:valset` (default: second half of the trainset) and returns
+  the best.
 - `KNNFewShot` — nearest-neighbor demo selection.
 - `MIPROv2` — joint instruction + demo search. Takes `auto: :light | :medium |
   :heavy`; overrides include `:proposer_lm`, `:sampler`, `:batch_size`, `:seed`.
