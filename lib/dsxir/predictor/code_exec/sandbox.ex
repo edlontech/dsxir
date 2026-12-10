@@ -1,20 +1,17 @@
 defmodule Dsxir.Predictor.CodeExec.Sandbox do
   @moduledoc """
-  Wraps `Dune.eval_string/2`. The only module in dsxir that references `Dune`.
+  Wraps `Dune.Session.eval_string/3`. The only module in dsxir that references `Dune`.
 
-  Inputs are injected as a bindings prelude: each `{name, value}` becomes a
-  bound variable `name = <inspected value>` prepended to the generated code,
-  so generated code references the signature's input fields by name. The value
-  of the last expression is the result.
+  Inputs are bound as variables of a `Dune.Session`, so generated code
+  references the signature's input fields by name. The value of the last
+  expression is the result.
 
-  ## Bindings round-trip limitation
-
-  Binding values are serialised via `inspect/1` and re-parsed inside the Dune
-  sandbox. This only works for terms whose `inspect/1` output is valid Elixir
-  source: strings, numbers, atoms, booleans, lists, and plain maps. Structs
-  whose `Inspect` implementation emits a `#`-sigil representation (e.g.
-  `#Dsxir.Primitives.History<...>`) are **not** supported as bindings, nor are
-  PIDs, references, or anonymous functions.
+  Binding values go into the sandbox as terms, not as source code, so inputs of
+  any size work: they do not count toward Dune's code length limit and are not
+  cut by `inspect/1`. This sets the session's `bindings` field, which Dune
+  documents as private; `Dune.Session` has no public way to seed bindings.
+  Bound anonymous functions would be callable from sandboxed code with full
+  privileges, so callers must bind data only.
 
   ## Recognised opts
 
@@ -32,7 +29,7 @@ defmodule Dsxir.Predictor.CodeExec.Sandbox do
   ]
 
   @doc """
-  Evaluates `code` in the Dune sandbox with `bindings` prepended as a prelude.
+  Evaluates `code` in the Dune sandbox with `bindings` bound as variables.
 
   Returns `{:ok, %{value, inspected, stdio}}` on success, or
   `{:error, %{type, message, stdio}}` where `type` is the Dune failure type
@@ -43,25 +40,15 @@ defmodule Dsxir.Predictor.CodeExec.Sandbox do
           {:ok, %{value: term(), inspected: String.t(), stdio: String.t()}}
           | {:error, %{type: atom(), message: String.t(), stdio: String.t()}}
   def eval(code, bindings, opts) when is_binary(code) do
-    full =
-      case prelude(bindings) do
-        "" -> code
-        p -> p <> "\n" <> code
-      end
+    session = %{Dune.Session.new() | bindings: bindings}
 
-    case Dune.eval_string(full, dune_opts(opts)) do
+    case Dune.Session.eval_string(session, code, dune_opts(opts)).last_result do
       %Dune.Success{value: value, inspected: inspected, stdio: stdio} ->
         {:ok, %{value: value, inspected: inspected, stdio: stdio}}
 
       %Dune.Failure{type: type, message: message, stdio: stdio} ->
         {:error, %{type: type, message: message, stdio: stdio}}
     end
-  end
-
-  defp prelude([]), do: ""
-
-  defp prelude(bindings) do
-    Enum.map_join(bindings, "\n", fn {name, value} -> "#{name} = #{inspect(value)}" end)
   end
 
   defp dune_opts(opts) do

@@ -15,6 +15,12 @@ defmodule Dsxir.Predictor.CodeExec.SandboxTest do
     assert {:ok, %{value: 2}} = Sandbox.eval("length(items)", [items: [:x, :y]], [])
   end
 
+  test "binds inputs larger than inspect's printable limit and Dune's code length limit" do
+    text = String.duplicate("ab ", 4_000)
+
+    assert {:ok, %{value: 12_000}} = Sandbox.eval("String.length(text)", [text: text], [])
+  end
+
   test "classifies restricted calls" do
     assert {:error, %{type: :restricted}} = Sandbox.eval(~s|File.read!("/etc/passwd")|, [], [])
   end

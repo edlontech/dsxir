@@ -211,12 +211,12 @@ loudly with everything you need to debug the prompt.
 `Dsxir.Predictor.CodeExec.Sandbox` is the only module in dsxir that touches
 Dune. Two limits are worth internalising before you reach for PoT:
 
-* **Inputs are injected by `inspect/1` round-trip.** Each input becomes a
-  bound variable `name = <inspected value>` prepended to the generated code.
-  This works for strings, numbers, atoms, booleans, lists, and plain maps —
-  anything whose `inspect/1` output is valid Elixir source. Structs that
-  inspect to a `#`-sigil form (e.g. `#Dsxir.Primitives.History<...>`), PIDs,
-  references, and functions are **not** usable as PoT/CodeAct inputs.
+* **Inputs are bound as data, not source.** Each input is bound as a
+  variable named after its field, so input size does not count toward Dune's
+  code length limit. Large inputs can still hit the heap or reduction budget
+  once your code processes them; raise `max_heap_size` and `max_reductions`
+  if that happens. Bind data only: a bound function would be callable from
+  the sandbox with full privileges.
 * **Only the default safe allowlist runs.** No `File`, no `:os.cmd`, no
   network. Restricted calls come back as a `:restricted` failure, which the
   loop treats as regeneration fuel.
