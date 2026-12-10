@@ -12,6 +12,7 @@ defmodule Dsxir.Application do
         {Task.Supervisor, name: Dsxir.TaskSupervisor},
         Dsxir.History,
         Dsxir.Predictor.CodeExec.ToolBridge,
+        Dsxir.Predictor.RLM.Bridge,
         Dsxir.OptimizerSession.Store.ETS,
         {Registry, keys: :unique, name: Dsxir.OptimizerSession.Registry},
         {DynamicSupervisor,
