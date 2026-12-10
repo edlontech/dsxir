@@ -13,6 +13,10 @@ defmodule Dsxir.Predictor.CodeExec.Sandbox do
   Bound anonymous functions would be callable from sandboxed code with full
   privileges, so callers must bind data only.
 
+  `eval/3` runs one block of code. `new_session/1` and `eval_in/3` run several
+  blocks in one session, so variables and modules defined by one block are
+  visible to the next. A failed block leaves the session as it was.
+
   ## Recognised opts
 
   The following keys are forwarded to Dune; all other keys are ignored:
@@ -28,6 +32,14 @@ defmodule Dsxir.Predictor.CodeExec.Sandbox do
     allowlist: Dune.Allowlist.Default
   ]
 
+  @typedoc "A sandbox session carrying the bindings and modules defined so far."
+  @type session :: Dune.Session.t()
+
+  @typedoc "The outcome of evaluating one block of code."
+  @type result ::
+          {:ok, %{value: term(), inspected: String.t(), stdio: String.t()}}
+          | {:error, %{type: atom(), message: String.t(), stdio: String.t()}}
+
   @doc """
   Evaluates `code` in the Dune sandbox with `bindings` bound as variables.
 
@@ -36,18 +48,31 @@ defmodule Dsxir.Predictor.CodeExec.Sandbox do
   (`:restricted`, `:timeout`, `:exception`, `:parsing`, `:memory`,
   `:reductions`, etc.).
   """
-  @spec eval(String.t(), keyword(), keyword()) ::
-          {:ok, %{value: term(), inspected: String.t(), stdio: String.t()}}
-          | {:error, %{type: atom(), message: String.t(), stdio: String.t()}}
+  @spec eval(String.t(), keyword(), keyword()) :: result()
   def eval(code, bindings, opts) when is_binary(code) do
-    session = %{Dune.Session.new() | bindings: bindings}
+    {result, _session} = eval_in(new_session(bindings), code, opts)
+    result
+  end
 
-    case Dune.Session.eval_string(session, code, dune_opts(opts)).last_result do
+  @doc "Returns a new session with `bindings` bound as variables."
+  @spec new_session(keyword()) :: session()
+  def new_session(bindings), do: %{Dune.Session.new() | bindings: bindings}
+
+  @doc """
+  Evaluates `code` in `session`. Returns the result, shaped as in `eval/3`,
+  and the updated session. On failure the returned session keeps the given
+  session's bindings and modules; only `last_result` records the failure.
+  """
+  @spec eval_in(session(), String.t(), keyword()) :: {result(), session()}
+  def eval_in(%Dune.Session{} = session, code, opts) when is_binary(code) do
+    session = Dune.Session.eval_string(session, code, dune_opts(opts))
+
+    case session.last_result do
       %Dune.Success{value: value, inspected: inspected, stdio: stdio} ->
-        {:ok, %{value: value, inspected: inspected, stdio: stdio}}
+        {{:ok, %{value: value, inspected: inspected, stdio: stdio}}, session}
 
       %Dune.Failure{type: type, message: message, stdio: stdio} ->
-        {:error, %{type: type, message: message, stdio: stdio}}
+        {{:error, %{type: type, message: message, stdio: stdio}}, session}
     end
   end
 

@@ -37,4 +37,26 @@ defmodule Dsxir.Predictor.CodeExec.SandboxTest do
   test "classifies parse errors" do
     assert {:error, %{type: :parsing}} = Sandbox.eval("][", [], [])
   end
+
+  describe "sessions" do
+    test "eval_in keeps bindings between calls" do
+      {{:ok, _}, session} = Sandbox.eval_in(Sandbox.new_session([]), "x = 21", [])
+
+      assert {{:ok, %{value: 42}}, _} = Sandbox.eval_in(session, "x * 2", [])
+    end
+
+    test "a failed eval_in keeps the earlier session" do
+      {{:ok, _}, session} = Sandbox.eval_in(Sandbox.new_session([]), "x = 1", [])
+      {{:error, %{type: :exception}}, session} = Sandbox.eval_in(session, "1 / 0", [])
+
+      assert {{:ok, %{value: 2}}, _} = Sandbox.eval_in(session, "x + 1", [])
+    end
+
+    test "a module defined in one eval_in is callable in the next" do
+      {{:ok, _}, session} =
+        Sandbox.eval_in(Sandbox.new_session([]), "defmodule M do\n  def f, do: 1\nend", [])
+
+      assert {{:ok, %{value: 1}}, _} = Sandbox.eval_in(session, "M.f()", [])
+    end
+  end
 end
