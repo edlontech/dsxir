@@ -262,8 +262,6 @@ defmodule Dsxir.Predictor.RLM.Bridge do
     )
   end
 
-  defp emit_stop(_cost, _start), do: :ok
-
   defp reserve!(token, limit, n) do
     used = :ets.update_counter(@table, {token, :calls}, {2, n})
 
